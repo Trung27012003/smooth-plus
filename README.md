@@ -15,7 +15,7 @@ written in Rust, drawn by the compositor that Windows itself uses. No browser en
 Smooth Plus by **Zn1ght** is a community modification of [Smooth by fursonek](https://github.com/fursonek/smooth) (with the earlier community changes from `100dayvibecoding/smooth-pro`). It keeps the original project’s native Windows shell approach and extends it with additional Taskbar layout, Home, appearance, widget, tray, browser-profile, folder, preset, context-rule and MSI installation controls — plus a Vietnamese lunar calendar, Vietnamese Telex (IME) search, a merged status/tray dock with Home, Task Manager and update buttons, dock drag-volume, and an in-app updater that can check this project’s releases.
 
 **Author and maintainer:** Zn1ght
-**Repository:** [github.com/xinhme/smooth-plus](https://github.com/xinhme/smooth-plus)
+**Repository:** [github.com/Z-n1ght/smooth-plus](https://github.com/Z-n1ght/smooth-plus)
 **Upstream source:** [github.com/fursonek/smooth](https://github.com/fursonek/smooth)
 **Modified project:** Smooth Plus by Zn1ght, released under the applicable terms of the upstream GPL-3.0 project.
 
@@ -24,7 +24,7 @@ Smooth Plus by **Zn1ght** is a community modification of [Smooth by fursonek](ht
 Smooth Plus by **Zn1ght** là bản mod cộng đồng dựa trên [Smooth của fursonek](https://github.com/fursonek/smooth) (kế thừa các thay đổi cộng đồng trước đó từ `100dayvibecoding/smooth-pro`). Dự án giữ hướng tiếp cận native Windows của bản gốc và mở rộng các tùy chọn Taskbar, Home, appearance, widget, system tray, profile trình duyệt, folder icon, preset, context rule và cài đặt MSI — cùng lịch âm Việt Nam, tìm kiếm bằng Telex (IME), dock gộp trạng thái/khay với nút Home, Task Manager và cập nhật, kéo chỉnh âm lượng trên dock, và trình tự cập nhật trong app kiểm tra bản mới từ kho này.
 
 **Tác giả và maintainer:** Zn1ght
-**Kho mã nguồn:** [github.com/xinhme/smooth-plus](https://github.com/xinhme/smooth-plus)
+**Kho mã nguồn:** [github.com/Z-n1ght/smooth-plus](https://github.com/Z-n1ght/smooth-plus)
 **Nguồn upstream:** [github.com/fursonek/smooth](https://github.com/fursonek/smooth)
 **Tên dự án hiện tại:** Smooth Plus by Zn1ght.
 ## What it does
@@ -182,7 +182,7 @@ program. Other network features depend on what you enable.
 
 | | |
 |---|---|
-| New versions | nothing about you or your computer, to [GitHub](https://github.com/xinhme/smooth-plus/releases) |
+| New versions | nothing about you or your computer, to [GitHub](https://github.com/Z-n1ght/smooth-plus/releases) |
 | Weather | what you type to find your town, then its coordinates, to [Open-Meteo](https://open-meteo.com) |
 | GitHub activity | your public contributions page, once you enter a user name |
 | Calendars | the `.ics` addresses you add |

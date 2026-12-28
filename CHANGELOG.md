@@ -1,6 +1,16 @@
 # Changes
 
-## 1.0.1 — Smooth Plus by Zn1ght
+## 1.0.2 - Smooth Plus by Zn1ght
+
+### English
+
+- Moved the repository to [github.com/Z-n1ght/smooth-plus](https://github.com/Z-n1ght/smooth-plus) and updated the in-app updater to follow the new owner.
+
+### Tiếng Việt
+
+- Chuyển kho mã nguồn sang [github.com/Z-n1ght/smooth-plus](https://github.com/Z-n1ght/smooth-plus) và cập nhật trình cập nhật trong app theo chủ tài khoản mới.
+
+## 1.0.1 - Smooth Plus by Zn1ght
 
 ### English
 
