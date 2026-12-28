@@ -262,10 +262,8 @@ fn main(ui: &mut Ui, mut a: Rect, scrolled: bool) {
     }
     ui.icon_button(foot.cut_right(36.0), g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General)));
     ui.icon_button(foot.cut_right(36.0), g::LOCK, tr("Lock"), Act::Session(Session::Lock));
-    if !icons.is_empty() {
-        if !grid {
-            ui.icon_button(foot.cut_right(36.0), g::PIN, tr("Pin icons"), Act::Open(What::Quick(Quick::Tray))).tip = Some(tr("Pin icons").into());
-        }
+    if !icons.is_empty() && !grid {
+        ui.icon_button(foot.cut_right(36.0), g::PIN, tr("Pin icons"), Act::Open(What::Quick(Quick::Tray))).tip = Some(tr("Pin icons").into());
     }
     // The three dots collapse Quick settings back to the bar; a right click still opens the hidden icons.
     let more = ui.icon_button(foot.cut_right(36.0), g::MORE, tr("Close"), Act::Close);

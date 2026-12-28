@@ -99,8 +99,8 @@ impl Styles {
                     }
                 }
             };
-            s.saturation = f.saturation.map_or_else(
-                || match material {
+            s.saturation = f.saturation.map_or(
+                match material {
                     Glass::Live if dark => 1.55,
                     Glass::Live => 1.35,
                     _ => 1.0,
