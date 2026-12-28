@@ -34,4 +34,8 @@ jobs:
       - name: Collect the program the updater downloads
         shell: bash
         run: cp target/release/smooth.exe out/smooth.exe
-      - run: gh release create "$TAG" "out/smooth.exe" "out/Smooth-Plus-${TAG#v}-x64.msi" --verify-tag --title "Smooth Plus ${TAG#v}" --notes-file notes.md
+      - name: Publish the release and its files
+        shell: bash
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "Smooth Plus ${TAG#v}" --notes-file notes.md
+          gh release upload "$TAG" "out/smooth.exe" "out/Smooth-Plus-${TAG#v}-x64.msi" --clobber
