@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.4 - Smooth Plus by Zn1ght
+
+### English
+
+- Add a search box to the right of Start on the bar
+
+### Vietnamese
+
+- Add a search box to the right of Start on the bar
+
 ## 1.0.3 - Smooth Plus by Zn1ght
 
 ### English

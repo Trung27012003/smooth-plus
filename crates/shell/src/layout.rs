@@ -131,12 +131,13 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     }
     // The apps take what the others leave.
     let n = st.tasks_on(ctx.monitor).len();
+    let search = if bar.search_shown(ctx.w) { smooth_core::config::Bar::SEARCH_SLOT } else { 0.0 };
     ctx.wrapped = 0;
     let mut second = Vec::new();
     if g.wrap_widgets && g.shape == smooth_core::config::BarShape::Islands {
         let available = ctx.w - 2.0 * margin;
         let slots = n + usize::from(ctx.extra != 0);
-        let required = items.iter().map(|i| i.w + gap).sum::<f32>() - gap + bar.app_pad() + slots as f32 * bar.app_slot();
+        let required = items.iter().map(|i| i.w + gap).sum::<f32>() - gap + bar.app_pad() + search + slots as f32 * bar.app_slot();
         if required > available && ctx.h > 3.0 * home + gap + st.margin(ctx.monitor) {
             let mut remaining = available;
             items.retain(|item| {
@@ -152,7 +153,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     }
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + gap).sum();
-        let (least, room) = (bar.app_pad(), ctx.w - margin * 2.0 - others);
+        let (least, room) = (bar.app_pad() + search, ctx.w - margin * 2.0 - others);
         ctx.apps = if ctx.extra == 0 { fit_apps(n, bar.app_slot(), least, room) } else { n.min(((room - least) / bar.app_slot()).floor().max(1.0) as usize - 1) };
         if ctx.apps >= n.min(4) && room >= least + if n > 0 || ctx.extra != 0 { bar.app_slot() } else { 0.0 } {
             break;

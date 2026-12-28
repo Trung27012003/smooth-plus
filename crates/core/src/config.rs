@@ -501,6 +501,8 @@ impl HomeTile {
 impl Bar {
     pub const SPACING_MIN: u8 = 2;
     pub const SPACING_MAX: u8 = 20;
+    /// Room kept for the search box right of Start.
+    pub const SEARCH_SLOT: f32 = 224.0;
 
     pub fn height(&self) -> f32 {
         (self.geometry.height as f32).max(self.icon_size + 8.0).max(self.geometry.start_size as f32 + 6.0)
@@ -516,6 +518,10 @@ impl Bar {
     }
     pub fn app_pad(&self) -> f32 {
         2.0 * self.geometry.padding as f32 + self.start_slot()
+    }
+    /// The search box needs room; on a narrow bar it gives way to apps and widgets.
+    pub fn search_shown(&self, width: f32) -> bool {
+        width >= 1024.0
     }
     pub fn locked(&self, i: Island) -> bool {
         self.geometry.locked.contains(&i)
