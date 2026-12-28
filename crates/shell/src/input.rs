@@ -1185,7 +1185,8 @@ impl App {
         if !self.st.bar_search {
             return;
         }
-        if self.st.draft(Field::Search).trim().is_empty() {
+        // While an input method is composing, the letters are still in its preedit.
+        if self.st.shown_draft(Field::Search).trim().is_empty() {
             self.hide_search_panel();
         } else if self.panel() != Some(&What::Start) && self.shown.menu.is_none() {
             let monitor = self.st.monitor;

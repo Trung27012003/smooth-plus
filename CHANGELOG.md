@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.6 - Smooth Plus by Zn1ght
+
+### English
+
+- Show bar search suggestions while the input method is still composing
+
+### Vietnamese
+
+- Show bar search suggestions while the input method is still composing
+
 ## 1.0.5 - Smooth Plus by Zn1ght
 
 ### English
