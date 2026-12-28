@@ -1777,7 +1777,7 @@ impl App {
                     _ => {}
                 }
             }
-            What::Update if self.st.update.release.is_none() => self.look_for_update(),
+            What::Update => self.look_for_update(),
             What::Widget(Island::Apps) => {
                 self.st.drafts.remove(&Field::FindApp);
                 self.set_field(Some(Field::FindApp));
