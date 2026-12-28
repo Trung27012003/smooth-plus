@@ -238,6 +238,8 @@ pub enum Act {
     Month,
     EventDelete(usize),
     Field(Field),
+    /// Type into the search box on the bar.
+    SearchBar,
     Submit(Field),
     Slide(Slide),
     Result(usize),
@@ -473,6 +475,8 @@ pub struct State {
     pub recent_apps: Vec<(String, i64)>,
     /// What Windows remembers opening (UserAssist), read when Start opens.
     pub opened_apps: Vec<(String, i64)>,
+    /// The search box on the bar has the keyboard.
+    pub bar_search: bool,
     pub timer: Option<Timer>,
 
     // The interface itself.
@@ -577,6 +581,7 @@ impl State {
             recent: vec![],
             recent_apps: vec![],
             opened_apps: vec![],
+            bar_search: false,
             timer: None,
             tab: Tab::Stash,
             day: Date::of(now),

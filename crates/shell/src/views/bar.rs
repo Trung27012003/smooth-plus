@@ -584,18 +584,17 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         s.alt = Act::Open(What::Menu(Menu::Power));
         s.pic = Some(START.into());
     });
-    // The search box on the bar: a click opens Start with its search field ready for typing.
+    // The search box on the bar is typed into directly; its results appear above the bar.
     if bar.search_shown(ctx.w) {
         f.add(Bar::SEARCH_SLOT, |ui, r| {
-            let q = r.center((Bar::SEARCH_SLOT - 8.0).min(216.0), (r.h - 8.0).min(30.0));
-            ui.p.fill(q, q.h / 2.0, c.well);
+            let active = ui.st.bar_search;
+            let q = r.center((Bar::SEARCH_SLOT - 8.0).min(150.0), (r.h - 8.0).min(30.0));
+            ui.p.fill(q, q.h / 2.0, if active { c.raised } else { c.well });
             let mut a = q.inset(8.0, 0.0);
-            ui.p.icon(g::SEARCH, a.cut_left(13.0), 13.0, c.dim);
+            ui.p.icon(g::SEARCH, a.cut_left(13.0), 13.0, if active { c.accent } else { c.dim });
             a.cut_left(4.0);
-            ui.p.clip(a);
-            ui.text(tr("Search apps, files and the web"), a, 10.5, 400, c.faint);
-            ui.p.unclip();
-            let s = ui.spot(q, tr("Search"), q.h / 2.0, Act::Toggle(What::Start));
+            ui.edit(a, Field::Search, tr("Search apps, files and the web"), 10.5);
+            let s = ui.spot(q, tr("Search"), q.h / 2.0, if active { Act::Field(Field::Search) } else { Act::SearchBar });
             s.role = Role::Field;
             s.detail = tr("Search apps, files and the web").into();
         });

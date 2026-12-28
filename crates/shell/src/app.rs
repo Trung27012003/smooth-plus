@@ -192,6 +192,8 @@ pub struct App {
     pub soft: bool,
     /// Whose keyboard it was before a panel took it.
     before: isize,
+    /// The search results panel is being opened for the bar's search field.
+    pub(crate) bar_search_open: bool,
     active: bool,
     tray_menu: Option<TrayMenu>,
     passing: Option<Passing>,
@@ -300,6 +302,7 @@ impl App {
             focus_name: String::new(),
             soft: false,
             before: 0,
+            bar_search_open: false,
             passing: None,
             active: false,
             tray_menu: None,
@@ -749,6 +752,10 @@ impl App {
                 self.active = on;
                 if self.tray_menu.is_some() {
                     self.tray_foreground(false);
+                    return;
+                }
+                if !on && self.st.bar_search {
+                    self.end_bar_search(false);
                     return;
                 }
                 // Clicking anywhere else closes what is open.
@@ -1681,6 +1688,11 @@ impl App {
         if !matches!(what, What::Settings(_)) && self.st.editor.previewing() {
             self.cancel_design();
         }
+        if self.st.bar_search && !std::mem::take(&mut self.bar_search_open) {
+            let prev = self.before;
+            self.end_bar_search(false);
+            self.before = prev;
+        }
         self.st.arranging = None;
         self.clear_tray_menu();
         self.close_menu();
@@ -1725,7 +1737,9 @@ impl App {
         self.shown.tip = None;
         self.st.monitor = monitor;
         self.focus = None;
-        self.set_field(None);
+        if !self.st.bar_search {
+            self.set_field(None);
+        }
         if fresh {
             self.switch_cursor = matches!(what, What::Switcher).then(|| self.pointer());
         }
@@ -1745,6 +1759,63 @@ impl App {
             }
         }
     }
+    /// Give the search box on the bar the keyboard.
+    pub fn begin_bar_search(&mut self, monitor: isize) {
+        if self.shown.panel.is_some() {
+            let prev = self.before;
+            self.close(false);
+            if prev != 0 {
+                self.before = prev;
+            }
+        }
+        self.close_menu();
+        self.st.bar_search = true;
+        self.st.monitor = monitor;
+        self.st.drafts.insert(Field::Search, TextBox::default());
+        (self.st.results, self.st.selected) = (vec![], 0);
+        self.set_field(Some(Field::Search));
+        self.refresh_apps();
+        if !self.run.hands_off {
+            if let Some(h) = self.screen(monitor).map(|s| s.input) {
+                let front = wins::foreground();
+                if front != h {
+                    if !self.screens.iter().any(|s| s.input == front) {
+                        self.before = front;
+                    }
+                    win::focus(h);
+                }
+            }
+        }
+        self.dirty |= topic::VIEW | topic::EDIT | topic::SEARCH;
+    }
+    /// Leave the bar's search box; `back`: put the keyboard back where it was.
+    pub fn end_bar_search(&mut self, back: bool) {
+        if !self.st.bar_search {
+            return;
+        }
+        let prev = self.before;
+        self.before = 0;
+        self.st.bar_search = false;
+        self.st.drafts.remove(&Field::Search);
+        self.st.results.clear();
+        self.st.selected = 0;
+        self.hide_search_panel();
+        self.set_field(None);
+        self.dirty |= topic::VIEW | topic::EDIT | topic::SEARCH;
+        if back && prev != 0 && self.screens.iter().any(|s| s.input == wins::foreground()) && wins::exists(prev) {
+            wins::activate(prev);
+        }
+    }
+    /// Close only the results panel above the bar, keeping the bar's search field active.
+    pub fn hide_search_panel(&mut self) {
+        if self.shown.panel.as_ref().is_some_and(|p| p.what == What::Start) {
+            self.shown.panel = None;
+            self.shown.tip = None;
+            self.focus = None;
+            self.soft = false;
+            self.dirty |= topic::VIEW;
+        }
+    }
     /// Open by pointing: no keyboard, and it leaves with the pointer.
     pub fn open_soft(&mut self, what: What, monitor: isize, from: Rect) {
         self.shown.panel = Some(Panel { what, monitor, from });
@@ -1759,8 +1830,10 @@ impl App {
         let _ = self.to.audio.send(audio::Cmd::Watch(watch));
         match w {
             What::Start => {
-                self.st.drafts.insert(Field::Search, TextBox::default());
-                (self.st.results, self.st.selected) = (vec![], 0);
+                if !self.st.bar_search {
+                    self.st.drafts.insert(Field::Search, TextBox::default());
+                    (self.st.results, self.st.selected) = (vec![], 0);
+                }
                 self.set_field(Some(Field::Search));
                 self.st.opened_apps = os::apps::recent_used();
                 self.refresh_apps();
@@ -1831,6 +1904,14 @@ impl App {
     }
     /// Close what is open. `back`: return the keyboard to whoever had it.
     pub fn close(&mut self, back: bool) {
+        if self.st.bar_search {
+            self.st.bar_search = false;
+            self.bar_search_open = false;
+            self.st.drafts.remove(&Field::Search);
+            self.st.results.clear();
+            self.st.selected = 0;
+            self.dirty |= topic::EDIT | topic::SEARCH;
+        }
         self.st.arranging = None;
         self.clear_tray_menu();
         self.close_menu();

@@ -1172,11 +1172,25 @@ impl App {
                 (self.st.results, self.st.selected) = (crate::search::results(&self.st, &q), 0);
                 self.later(Tick::Files, 120);
                 self.dirty |= topic::SEARCH;
+                self.sync_bar_search();
             }
             Field::Town => self.later(Tick::Towns, 350),
             Field::Filter => self.filter_switcher(),
             Field::Clips => self.first_clip(),
             _ => {}
+        }
+    }
+    /// Show the results panel above the bar while its search field has text.
+    fn sync_bar_search(&mut self) {
+        if !self.st.bar_search {
+            return;
+        }
+        if self.st.draft(Field::Search).trim().is_empty() {
+            self.hide_search_panel();
+        } else if self.panel() != Some(&What::Start) && self.shown.menu.is_none() {
+            let monitor = self.st.monitor;
+            self.bar_search_open = true;
+            self.open(What::Start, Some(monitor), None);
         }
     }
 
@@ -1196,12 +1210,22 @@ impl App {
             return;
         }
         let (ctrl, shift) = (win::held(VK_CONTROL), win::held(VK_SHIFT));
-        if self.shown.panel.is_none() && self.shown.menu.is_none() {
+        let bar = self.st.bar_search;
+        if self.shown.panel.is_none() && self.shown.menu.is_none() && !bar {
             return;
         }
         let menu = self.shown.menu.is_some();
-        let searching = self.panel() == Some(&What::Start) && !self.st.draft(Field::Search).trim().is_empty();
+        let searching = (self.panel() == Some(&What::Start) || bar) && !self.st.draft(Field::Search).trim().is_empty();
         match k {
+            VK_ESCAPE if bar => {
+                if self.st.draft(Field::Search).is_empty() {
+                    self.end_bar_search(true);
+                } else {
+                    self.st.drafts.insert(Field::Search, TextBox::default());
+                    self.edited(Field::Search);
+                }
+                return;
+            }
             VK_ESCAPE if menu => return self.close_menu(),
             VK_F if ctrl && matches!(self.panel(), Some(What::Settings(_))) => {
                 self.show_focus(None);
@@ -1234,6 +1258,7 @@ impl App {
                 return;
             }
             _ if self.clips_key(k, ctrl) => return,
+            VK_TAB if bar => return,
             VK_TAB => return self.step(if shift { -1 } else { 1 }),
             VK_UP | VK_DOWN if menu => return self.step(if k == VK_UP { -1 } else { 1 }),
             VK_UP | VK_DOWN if searching && self.focus.is_none() => {
@@ -1288,6 +1313,13 @@ impl App {
     }
     /// The surface that has the keyboard.
     pub fn front(&self) -> Option<(usize, Slot)> {
+        if self.st.bar_search {
+            if let Some(n) = self.screens.iter().position(|s| s.m.id == self.st.monitor) {
+                if self.screens[n].surface(Slot::Bar(Island::Apps)).is_some() {
+                    return Some((n, Slot::Bar(Island::Apps)));
+                }
+            }
+        }
         let p = self.shown.menu.as_ref().or(self.shown.panel.as_ref())?;
         let n = self.screens.iter().position(|s| s.m.id == p.monitor)?;
         let slot = [Slot::Menu, Slot::Sheet, Slot::Pop].into_iter().find(|s| self.screens[n].surface(*s).is_some());

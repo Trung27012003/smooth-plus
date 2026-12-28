@@ -287,6 +287,7 @@ impl App {
                 self.events_changed();
             }
             Act::Field(f) => self.set_field(Some(f)),
+            Act::SearchBar => self.begin_bar_search(at.monitor),
             Act::Submit(f) => self.submit(f),
             Act::Result(i) => {
                 if let Some(h) = self.st.results.get(i).cloned() {

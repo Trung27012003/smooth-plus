@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.5 - Smooth Plus by Zn1ght
+
+### English
+
+- Type directly into the bar search box and shorten it by 30 percent
+
+### Vietnamese
+
+- Type directly into the bar search box and shorten it by 30 percent
+
 ## 1.0.4 - Smooth Plus by Zn1ght
 
 ### English
