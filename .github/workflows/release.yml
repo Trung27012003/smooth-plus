@@ -31,6 +31,8 @@ jobs:
       - name: Build Windows Installer package
         shell: pwsh
         run: .\build-msi.ps1
+      - name: Build the program the updater downloads (without the MSI feature)
+        run: cargo build --release --locked -p smooth-shell
       - name: Collect the program the updater downloads
         shell: bash
         run: |
