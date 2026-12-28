@@ -12,6 +12,8 @@ pub struct Entry {
     pub place: String,
     pub icon: String,
     pub command: String,
+    /// Install date in seconds since 1970, if Windows recorded one.
+    pub added: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -154,7 +156,7 @@ pub fn msi(line: &str) -> String {
 mod tests {
     use super::*;
     fn e(name: &str, place: &str, icon: &str, command: &str) -> Entry {
-        Entry { key: format!("{name}|{command}"), name: name.into(), place: place.into(), icon: icon.into(), command: command.into() }
+        Entry { key: format!("{name}|{command}"), name: name.into(), place: place.into(), icon: icon.into(), command: command.into(), added: 0 }
     }
     fn found(l: &[Entry], name: &str, file: &str) -> Option<&'static str> {
         Entries::new(l.to_vec()).find(name, file).map(|e| &*e.name.clone().leak())

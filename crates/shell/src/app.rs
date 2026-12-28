@@ -116,6 +116,7 @@ pub struct Unsaved {
     pub own: bool,
     pub stash: bool,
     pub screen: bool,
+    pub recent_apps: bool,
 }
 
 /// Something is being started. Until its window comes, the keyboard stays where it was, and that may be
@@ -255,6 +256,7 @@ impl App {
         st.own = store::load(&file("events.json"));
         st.stash = store::load(&file("stash.json"));
         st.screen = store::load(&file("screen.json"));
+        st.recent_apps = store::load(&file("recent-apps.json"));
         st.battery = power::battery();
         st.claude_ready = crate::install::claude_ready();
         st.autostart = crate::install::autostart();
@@ -879,6 +881,11 @@ impl App {
     /// The icon hops until the app has a new window, or it takes too long.
     pub fn starts(&mut self, id: &str) {
         let had = self.open_windows(id);
+        if self.st.apps.iter().any(|a| a.id == id) {
+            self.st.touch_app(id);
+            self.unsaved.recent_apps = true;
+            self.after(Tick::Save, 1000);
+        }
         self.starting.retain(|s| s.0 != id);
         // An app that is open already may only come to the front.
         self.starting.push((id.into(), had, if had > 0 { 2 } else { 8 }));
@@ -928,6 +935,14 @@ impl App {
             self.refresh_keyboard(false);
             self.st.attention.remove(&h);
             self.dirty |= topic::APPS;
+            let seen = self.st.owner.get(&h).cloned();
+            if let Some(id) = seen {
+                if self.st.apps.iter().any(|a| a.id == id) {
+                    self.st.touch_app(&id);
+                    self.unsaved.recent_apps = true;
+                    self.after(Tick::Save, 1000);
+                }
+            }
         }
         self.used.0 = self.st.owner.get(&h).map(|k| self.st.button_key(k).to_string()).unwrap_or_default();
     }
@@ -1747,6 +1762,7 @@ impl App {
                 self.st.drafts.insert(Field::Search, TextBox::default());
                 (self.st.results, self.st.selected) = (vec![], 0);
                 self.set_field(Some(Field::Search));
+                self.st.opened_apps = os::apps::recent_used();
                 self.refresh_apps();
                 if self.st.cfg.search.recent {
                     jobs::recent(&self.link);
@@ -2345,6 +2361,9 @@ impl App {
         }
         if u.screen {
             ok &= store::save(&file("screen.json"), &st.screen).is_ok();
+        }
+        if u.recent_apps {
+            ok &= store::save(&file("recent-apps.json"), &st.recent_apps).is_ok();
         }
         if self.st.editor.failed == ok {
             self.st.editor.failed = !ok;

@@ -27,6 +27,63 @@ pub struct App {
     /// The folder of a package or a game.
     pub place: String,
     pub remove: Remove,
+    /// Install date in seconds since 1970, when Windows knows one.
+    pub added: i64,
+}
+
+/// A Windows FILETIME as seconds since 1970, or 0.
+fn ft_secs(ft: FILETIME) -> i64 {
+    let n = ((ft.dwHighDateTime as u64) << 32) | ft.dwLowDateTime as u64;
+    if n == 0 {
+        0
+    } else {
+        (n / 10_000_000) as i64 - 11_644_473_600
+    }
+}
+fn file_secs(t: std::time::SystemTime) -> i64 {
+    t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+}
+/// `YYYYMMDD` from Windows' list of installed apps, as seconds since 1970.
+fn date_secs(s: &str) -> i64 {
+    let s = s.trim();
+    if s.len() != 8 || !s.bytes().all(|b| b.is_ascii_digit()) {
+        return 0;
+    }
+    let (y, m, d) = (s[0..4].parse::<i64>().unwrap_or(0), s[4..6].parse::<i64>().unwrap_or(0), s[6..8].parse::<i64>().unwrap_or(0));
+    if !(1900..=9999).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return 0;
+    }
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    (era * 146_097 + doe - 719_468) * 86_400
+}
+/// Start menu shortcuts: lower-case name, lower-case target and when the shortcut was made.
+fn shortcut_times() -> Vec<(String, String, i64)> {
+    fn walk(dir: &Path, out: &mut Vec<(String, String, i64)>) {
+        for f in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let p = f.path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) {
+                let Some(name) = p.file_stem().map(|n| n.to_string_lossy().to_lowercase()) else { continue };
+                let target = link_target(&p.to_string_lossy()).unwrap_or_default().to_lowercase();
+                let when = std::fs::metadata(&p).ok().and_then(|m| m.created().ok().or_else(|| m.modified().ok())).map(file_secs).unwrap_or(0);
+                if when > 0 {
+                    out.push((name, target, when));
+                }
+            }
+        }
+    }
+    let mut out = vec![];
+    for id in [&FOLDERID_StartMenu, &FOLDERID_CommonStartMenu] {
+        if let Some(dir) = known_dir(id) {
+            walk(&dir, &mut out);
+        }
+    }
+    out
 }
 
 fn prop(i: &IShellItem2, k: &PROPERTYKEY) -> String {
@@ -91,11 +148,20 @@ pub fn installed() -> Vec<App> {
         !(t.starts_with("http") || a.id.starts_with("http") || [".url", ".chm", ".txt", ".pdf", ".html", ".htm", ".rtf"].iter().any(|e| t.ends_with(e)))
     });
     let entries = Entries::new(entries());
+    let links = shortcut_times();
     let windows = std::env::var("SystemRoot").unwrap_or_default().to_lowercase() + "\\";
     for a in v.iter_mut().filter(|a| !a.id.contains('!')) {
         // What only starts a part of Windows can still have been installed.
         let own = a.target.get(1..3) == Some(":\\") && !a.target.to_lowercase().starts_with(&windows);
-        a.remove = match (a.id.strip_prefix(STEAM), entries.find(&a.name, if own { &a.target } else { "" })) {
+        let found = entries.find(&a.name, if own { &a.target } else { "" });
+        if let Some(e) = found {
+            a.added = a.added.max(e.added);
+        }
+        let target = a.target.to_lowercase();
+        let name = a.name.to_lowercase();
+        let made = links.iter().filter(|(n, t, _)| if target.is_empty() { *n == name } else { !t.is_empty() && *t == target }).map(|(_, _, when)| *when).max().unwrap_or(0);
+        a.added = a.added.max(made);
+        a.remove = match (a.id.strip_prefix(STEAM), found) {
             (Some(n), _) => Remove::Steam(n.into()),
             (_, Some(e)) => Remove::Entry(e.clone()),
             _ if own => Remove::List,
@@ -138,7 +204,8 @@ fn entries() -> Vec<Entry> {
                 command = format!("MsiExec.exe /X{k}");
             }
             if !command.is_empty() {
-                out.push(Entry { key: format!("{n}{k}"), name, place: text("InstallLocation"), icon: text("DisplayIcon"), command });
+                let added = date_secs(&text("InstallDate"));
+                out.push(Entry { key: format!("{n}{k}"), name, place: text("InstallLocation"), icon: text("DisplayIcon"), command, added });
             }
         }
     }
@@ -197,13 +264,15 @@ pub fn steam() -> Vec<App> {
             if !(n.starts_with("appmanifest_") && n.ends_with(".acf")) {
                 continue;
             }
-            let Ok(t) = std::fs::read_to_string(f.path()) else { continue };
+            let path = f.path();
+            let Ok(t) = std::fs::read_to_string(&path) else { continue };
             if let (Some(id), Some(name)) = (vdf(&t, "appid").first(), vdf(&t, "name").first()) {
                 let place = vdf(&t, "installdir").first().map(|d| l.join("steamapps/common").join(d).to_string_lossy().replace('/', "\\")).unwrap_or_default();
                 let remove = Remove::Steam(id.to_string());
                 let id = format!("{STEAM}{id}");
+                let added = std::fs::metadata(&path).ok().and_then(|m| m.modified().ok()).map(file_secs).unwrap_or(0);
                 if !name.starts_with("Steamworks") && !out.iter().any(|a| a.id == id) {
-                    out.push(App { id, name: name.to_string(), place, remove, ..Default::default() });
+                    out.push(App { id, name: name.to_string(), place, remove, added, ..Default::default() });
                 }
             }
         }
@@ -378,6 +447,47 @@ fn pin(list: &[u8]) -> Option<Shortcut> {
     }
 }
 
+/// ROT13, which UserAssist uses for the names of the programs it remembers.
+fn unrot13(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'A'..='Z' => char::from(b'A' + (c as u8 - b'A' + 13) % 26),
+            'a'..='z' => char::from(b'a' + (c as u8 - b'a' + 13) % 26),
+            _ => c,
+        })
+        .collect()
+}
+
+/// Programs Windows remembers running, newest first: the name or path it knows, and when in seconds since 1970.
+pub fn recent_used() -> Vec<(String, i64)> {
+    const USERASSIST: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist";
+    let mut out: Vec<(String, i64)> = vec![];
+    for sub in crate::util::reg_keys(HKEY_CURRENT_USER, USERASSIST) {
+        let path = format!("{USERASSIST}\\{sub}\\Count");
+        for (name, data) in crate::util::reg_values(HKEY_CURRENT_USER, &path) {
+            // Windows 7 and later: 72 bytes, the last run at 60.
+            if data.len() < 68 {
+                continue;
+            }
+            let raw = u64::from_le_bytes(data[60..68].try_into().unwrap());
+            let secs = ft_secs(FILETIME { dwLowDateTime: raw as u32, dwHighDateTime: (raw >> 32) as u32 });
+            if secs < 946_684_800 {
+                continue;
+            }
+            let decoded = unrot13(&name);
+            if decoded.is_empty() || decoded.starts_with("UEME_") {
+                continue;
+            }
+            out.push((decoded, secs));
+        }
+    }
+    out.sort_by_key(|(_, t)| std::cmp::Reverse(*t));
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|(n, _)| seen.insert(n.to_lowercase()));
+    out.truncate(80);
+    out
+}
+
 /// Recently used documents, newest first: name and full path.
 pub fn recent(max: usize) -> Vec<(String, String)> {
     let Some(dir) = std::env::var_os("APPDATA") else { return vec![] };
@@ -523,6 +633,13 @@ pub fn watch(post: Post<()>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reads_window_dates_and_userassist_names() {
+        assert_eq!(date_secs("19700101"), 0);
+        assert_eq!(date_secs("20261228") - date_secs("20261227"), 86_400);
+        assert_eq!(date_secs("bad"), 0);
+        assert_eq!(unrot13("Puebzr"), "Chrome");
+    }
     #[test]
     fn a_shortcut_with_arguments_does_not_own_the_program() {
         let a = |n: &str, t: &str| App { id: n.into(), name: n.into(), target: t.into(), ..Default::default() };

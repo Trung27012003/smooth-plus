@@ -20,12 +20,75 @@ pub fn pinned(st: &State) -> Vec<String> {
         None => st.pins().to_vec(),
     }
 }
-/// The apps listed below the pins.
-fn listed(st: &State) -> &[smooth_platform::apps::App] {
+/// An app Windows remembers running, matched to an entry of the all-apps list.
+fn opened_app(apps: &[smooth_platform::apps::App], key: &str) -> Option<usize> {
+    let k = key.trim();
+    if k.is_empty() {
+        return None;
+    }
+    if let Some(i) = apps.iter().position(|a| a.id.eq_ignore_ascii_case(k)) {
+        return Some(i);
+    }
+    if let Some(i) = apps.iter().position(|a| !a.target.is_empty() && a.target.eq_ignore_ascii_case(k)) {
+        return Some(i);
+    }
+    let base = k.rsplit(['\\', '/']).next().unwrap_or(k);
+    let lower = base.to_lowercase();
+    let stem = lower.strip_suffix(".lnk").unwrap_or(&lower);
+    if let Some(i) = apps.iter().position(|a| a.name.to_lowercase() == stem) {
+        return Some(i);
+    }
+    if lower.ends_with(".exe") {
+        if let Some(i) = apps.iter().position(|a| a.target.rsplit(['\\', '/']).next().is_some_and(|t| t.eq_ignore_ascii_case(&lower))) {
+            return Some(i);
+        }
+    }
+    None
+}
+/// The apps listed below the pins: first three installed most recently, then three opened most recently, then the rest.
+fn arrange<'a>(apps: &'a [smooth_platform::apps::App], recent_apps: &[(String, i64)], opened_apps: &[(String, i64)]) -> Vec<&'a smooth_platform::apps::App> {
+    let mut picked: Vec<&smooth_platform::apps::App> = Vec::with_capacity(apps.len());
+    let mut installed: Vec<&smooth_platform::apps::App> = apps.iter().filter(|a| a.added > 0).collect();
+    installed.sort_by(|a, b| b.added.cmp(&a.added).then_with(|| a.name.cmp(&b.name)));
+    for a in installed.into_iter().take(3) {
+        picked.push(a);
+    }
+    let mut opened: Vec<(usize, i64)> = vec![];
+    for (id, t) in recent_apps {
+        if let Some(i) = apps.iter().position(|a| a.id == *id) {
+            opened.push((i, *t));
+        }
+    }
+    for (key, t) in opened_apps {
+        if let Some(i) = opened_app(apps, key) {
+            opened.push((i, *t));
+        }
+    }
+    opened.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let mut count = 0;
+    for (i, _) in opened {
+        if count >= 3 {
+            break;
+        }
+        let a = &apps[i];
+        if picked.iter().any(|p| p.id == a.id) {
+            continue;
+        }
+        picked.push(a);
+        count += 1;
+    }
+    for a in apps {
+        if !picked.iter().any(|p| p.id == a.id) {
+            picked.push(a);
+        }
+    }
+    picked
+}
+fn listed(st: &State) -> Vec<&smooth_platform::apps::App> {
     if st.cfg.search.all_apps {
-        &st.apps
+        arrange(&st.apps, &st.recent_apps, &st.opened_apps)
     } else {
-        &[]
+        vec![]
     }
 }
 fn searching(st: &State) -> bool {
@@ -58,10 +121,11 @@ pub fn draw(ui: &mut Ui) {
     }
     let mut foot = a.cut_bottom(40.0);
     a.cut_bottom(10.0);
+    let all = listed(st);
     let list = 30.0
         + pinned(st).len().div_ceil(COLS).max(1) as f32 * TILE
         + if recent(st) > 0 { 34.0 + recent(st).div_ceil(2) as f32 * 48.0 } else { 0.0 }
-        + if listed(st).is_empty() { 0.0 } else { 34.0 + listed(st).len().div_ceil(COLS) as f32 * TILE };
+        + if all.is_empty() { 0.0 } else { 34.0 + all.len().div_ceil(COLS) as f32 * TILE };
     ui.out.body = Some((a, list));
 
     let me = foot.cut_left(260.0);
@@ -126,10 +190,11 @@ pub fn body(ui: &mut Ui) {
         }
     }
     // The list takes a moment after the start.
-    if !listed(st).is_empty() {
+    let all = listed(st);
+    if !all.is_empty() {
         ui.text(tr("All apps"), a.cut_top(34.0).inset(6.0, 0.0), 13.0, 600, c.dim);
     }
-    for row in listed(st).chunks(COLS) {
+    for row in all.chunks(COLS) {
         for (app, r) in row.iter().zip(a.cut_top(TILE).columns(COLS, 0.0)) {
             tile(ui, r, &app.id);
         }
@@ -207,5 +272,21 @@ fn results(ui: &mut Ui, mut a: Rect) {
         ui.p.icon(*gl, r.cut_left(18.0), 14.0, if bad { c.bad } else { c.dim });
         r.cut_left(10.0);
         ui.text(l, r, 13.0, 400, if bad { c.bad } else { c.text });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn app(id: &str, added: i64) -> smooth_platform::apps::App {
+        smooth_platform::apps::App { id: id.into(), name: id.to_uppercase(), target: format!(r"C:\Apps\{id}.exe"), added, ..Default::default() }
+    }
+    #[test]
+    fn all_apps_starts_with_recently_installed_then_recently_opened() {
+        let apps = vec![app("i1", 100), app("i2", 400), app("i3", 300), app("i4", 200), app("o1", 0), app("o2", 0), app("o3", 0), app("o4", 0), app("x", 0)];
+        let tracked = vec![("o1".to_string(), 50)];
+        let opened = vec![("i2".to_string(), 500), (r"C:\Apps\O2.exe".to_string(), 90), (r"{GUID}\O4.lnk".to_string(), 80), ("o3".to_string(), 70)];
+        let order: Vec<&str> = arrange(&apps, &tracked, &opened).iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(order, ["i2", "i3", "i4", "o2", "o4", "o3", "i1", "o1", "x"]);
     }
 }

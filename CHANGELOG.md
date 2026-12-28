@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.3 - Smooth Plus by Zn1ght
+
+### English
+
+- Keep 3 most recently installed and 3 most recently opened apps in the first row of All apps
+
+### Vietnamese
+
+- Keep 3 most recently installed and 3 most recently opened apps in the first row of All apps
+
 ## 1.0.2 - Smooth Plus by Zn1ght
 
 ### English

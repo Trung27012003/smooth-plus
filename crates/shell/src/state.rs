@@ -469,6 +469,10 @@ pub struct State {
     pub wallpaper: Option<Rc<Bitmap>>,
     pub wallpapers: Vec<String>,
     pub recent: Vec<(String, String)>,
+    /// Apps opened through Smooth, newest first: app id and time in seconds since 1970.
+    pub recent_apps: Vec<(String, i64)>,
+    /// What Windows remembers opening (UserAssist), read when Start opens.
+    pub opened_apps: Vec<(String, i64)>,
     pub timer: Option<Timer>,
 
     // The interface itself.
@@ -571,6 +575,8 @@ impl State {
             wallpaper: None,
             wallpapers: vec![],
             recent: vec![],
+            recent_apps: vec![],
+            opened_apps: vec![],
             timer: None,
             tab: Tab::Stash,
             day: Date::of(now),
@@ -607,6 +613,16 @@ impl State {
     }
     pub fn today(&self) -> Date {
         Date::of(self.now)
+    }
+    /// Remember that an app from the list of all apps was opened just now.
+    pub fn touch_app(&mut self, id: &str) {
+        if id.is_empty() || !self.apps.iter().any(|a| a.id == id) {
+            return;
+        }
+        let now = os::util::now();
+        self.recent_apps.retain(|(k, _)| k != id);
+        self.recent_apps.insert(0, (id.to_string(), now));
+        self.recent_apps.truncate(32);
     }
     pub fn h24(&self) -> bool {
         use smooth_core::config::Clock;

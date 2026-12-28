@@ -102,6 +102,34 @@ pub fn reg_bytes(root: HKEY, path: &str, name: &str) -> Option<Vec<u8>> {
         Some(v)
     }
 }
+/// Every value under a key: its name and raw bytes.
+pub fn reg_values(root: HKEY, path: &str) -> Vec<(String, Vec<u8>)> {
+    let mut out = vec![];
+    unsafe {
+        let mut k = HKEY::default();
+        if RegOpenKeyExW(root, &HSTRING::from(path), None, KEY_READ, &mut k).is_ok() {
+            let mut i = 0u32;
+            loop {
+                let mut name = [0u16; 512];
+                let mut n = name.len() as u32;
+                let mut size = 0u32;
+                let first = RegEnumValueW(k, i, Some(PWSTR(name.as_mut_ptr())), &mut n, None, None, None, Some(&mut size));
+                if first.is_err() {
+                    break;
+                }
+                let mut data = vec![0u8; size as usize];
+                let mut n2 = name.len() as u32;
+                if RegEnumValueW(k, i, Some(PWSTR(name.as_mut_ptr())), &mut n2, None, None, Some(data.as_mut_ptr()), Some(&mut size)).is_ok() {
+                    data.truncate(size as usize);
+                    out.push((String::from_utf16_lossy(&name[..n2 as usize]), data));
+                }
+                i += 1;
+            }
+            let _ = RegCloseKey(k);
+        }
+    }
+    out
+}
 /// The names of the keys under a key.
 pub fn reg_keys(root: HKEY, path: &str) -> Vec<String> {
     let mut out = vec![];
