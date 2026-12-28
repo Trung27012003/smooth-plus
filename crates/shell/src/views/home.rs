@@ -414,11 +414,7 @@ pub(super) fn calendar(ui: &mut Ui, mut a: Rect, full: bool) {
                 let n = st.agenda(d).len().min(3) as f32;
                 ui.p.circle(q.cx() + (k as f32 - (n - 1.0) / 2.0) * 4.5, q.bottom() - 3.0, 1.4, if on { c.on_accent } else { c.accent });
             }
-            let lunar_label = if lunar.leap {
-                format!("{}/{} {}", lunar.day, lunar.month, tr("leap month"))
-            } else {
-                format!("{}/{} {}", lunar.day, lunar.month, tr("lunar"))
-            };
+            let lunar_label = if lunar.leap { format!("{}/{} {}", lunar.day, lunar.month, tr("leap month")) } else { format!("{}/{} {}", lunar.day, lunar.month, tr("lunar")) };
             ui.spot(q, &format!("{}, {}", long_date(d), lunar_label), 12.0, Act::Day(d)).role = Role::Radio(on);
         }
     }
