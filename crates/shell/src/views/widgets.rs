@@ -530,18 +530,26 @@ fn preview(ui: &mut Ui, w: &Win, r: Rect, closes: bool, player: Option<&Player>)
         return;
     }
     ui.p.fill(shot, 9.0, ui.c.card);
-    // A minimized window shows its app icon behind, and its live picture too when Windows gives it.
+    // A minimized window shows its app icon behind, its last visible snapshot if there is one,
+    // and its live picture on top whenever Windows gives it.
     if w.minimized {
-        if let Some(id) = ui.st.owner.get(&w.hwnd) {
-            if let (Some(p), Some(t), Some(cover)) = (player, &ui.st.track, &ui.st.cover) {
-                if shot.h > 24.0 && p.app.eq_ignore_ascii_case(&t.app) {
-                    let side = (shot.h - 16.0).min(104.0);
-                    let tint = music_color(ui.st);
-                    ui.p.fill_gradient(shot, 9.0, &[(0.0, tint.alpha(0.26)), (1.0, tint.alpha(0.08))], true);
-                    ui.p.image(&cover.1, shot.center(side, side), 10.0, 1.0);
-                    return;
-                }
+        if let (Some(p), Some(t), Some(cover)) = (player, &ui.st.track, &ui.st.cover) {
+            if shot.h > 24.0 && p.app.eq_ignore_ascii_case(&t.app) {
+                let side = (shot.h - 16.0).min(104.0);
+                let tint = music_color(ui.st);
+                ui.p.fill_gradient(shot, 9.0, &[(0.0, tint.alpha(0.26)), (1.0, tint.alpha(0.08))], true);
+                ui.p.image(&cover.1, shot.center(side, side), 10.0, 1.0);
+                return;
             }
+        }
+    }
+    let snapshot = ui.st.snapshots.borrow().get(&w.hwnd).cloned();
+    if let Some(b) = snapshot {
+        let k = (shot.w / b.w as f32).min(shot.h / b.h as f32).min(1.0);
+        let q = shot.center(b.w as f32 * k, b.h as f32 * k);
+        ui.p.image(&b, q, 9.0, 1.0);
+    } else if w.minimized {
+        if let Some(id) = ui.st.owner.get(&w.hwnd) {
             ui.picture(&IconRef::App(id.clone()), shot.center(40.0, 40.0));
         }
     }

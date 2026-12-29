@@ -1,4 +1,5 @@
 //! Open windows: which there are, whose they are, and what can be done with them.
+use crate::image::{self, Pixels};
 use crate::util::{file_stem, hwnd, id, process_path, reg_keys, reg_text, text};
 use crate::Post;
 use smooth_core::layout::land;
@@ -459,6 +460,58 @@ pub fn reaches(h: isize, monitor: isize, (l, t, r, b): (i32, i32, i32, i32)) -> 
         q.left < r && q.right > l && q.top < b && q.bottom > t
     }
 }
+#[link(name = "user32")]
+extern "system" {
+    fn PrintWindow(hwnd: HWND, hdc: HDC, flags: u32) -> BOOL;
+}
+
+/// A small picture of a visible window, kept so that its preview still shows something once it is minimized.
+pub fn snapshot(h: isize, max_w: u32) -> Option<Pixels> {
+    unsafe {
+        let w = hwnd(h);
+        if h == 0 || !IsWindowVisible(w).as_bool() || IsIconic(w).as_bool() {
+            return None;
+        }
+        let mut q = RECT::default();
+        if DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &mut q as *mut _ as _, size_of::<RECT>() as u32).is_err() && GetWindowRect(w, &mut q).is_err() {
+            return None;
+        }
+        let (ww, hh) = (q.right - q.left, q.bottom - q.top);
+        if ww <= 0 || hh <= 0 || ww > 8192 || hh > 8192 {
+            return None;
+        }
+        let screen = GetDC(None);
+        let mem = CreateCompatibleDC(Some(screen));
+        let bmp = CreateCompatibleBitmap(screen, ww, hh);
+        let old = SelectObject(mem, bmp.into());
+        let ok = PrintWindow(w, mem, 2).as_bool();
+        let _ = SelectObject(mem, old);
+        let _ = DeleteDC(mem);
+        ReleaseDC(None, screen);
+        let p = if ok { image::from_hbitmap(bmp) } else { None };
+        let _ = DeleteObject(bmp.into());
+        let p = p?;
+        // A screenshot is opaque; PrintWindow may leave the alpha channel zero.
+        let mut any = false;
+        let mut p = p;
+        for px in p.bgra.as_chunks_mut::<4>().0 {
+            if px[0] | px[1] | px[2] != 0 {
+                any = true;
+            }
+            px[3] = 255;
+        }
+        if !any {
+            return None;
+        }
+        let scale = (max_w as f32 / p.w as f32).min(1.0);
+        if scale < 1.0 {
+            let (tw, th) = (((p.w as f32 * scale).round() as u32).max(1), ((p.h as f32 * scale).round() as u32).max(1));
+            p = p.shrink(tw, th);
+        }
+        Some(p)
+    }
+}
+
 /// Windows itself says a full-screen game is running.
 pub fn game_running() -> bool {
     unsafe { SHQueryUserNotificationState().is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN) }

@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.22 - Smooth Plus by Zn1ght
+
+### English
+
+- Keep a recent picture of visible windows so previews of minimized apps (Chrome and others) still show their content instead of just the app icon
+
+### Vietnamese
+
+- Lưu ảnh gần nhất của cửa sổ khi đang hiển thị để bản xem trước của app đang thu nhỏ (Chrome và các app khác) vẫn hiện nội dung thay vì chỉ có icon app
+
 ## 1.0.21 - Smooth Plus by Zn1ght
 
 ### English

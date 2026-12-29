@@ -414,6 +414,8 @@ pub struct State {
     pub owner: HashMap<isize, String>,
     /// The fixed order of each app's window previews, so switching between them does not move them under the pointer.
     pub preview_order: HashMap<String, Vec<isize>>,
+    /// The last picture of each window while it was visible, shown when it is minimized.
+    pub snapshots: RefCell<HashMap<isize, Rc<Bitmap>>>,
     pub groups: smooth_core::groups::Groups,
     pub editing_button: Option<String>,
     pub names: HashMap<String, String>,
@@ -529,6 +531,7 @@ impl State {
             wins: vec![],
             owner: Default::default(),
             preview_order: Default::default(),
+            snapshots: Default::default(),
             groups: Default::default(),
             editing_button: None,
             names: Default::default(),

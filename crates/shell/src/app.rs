@@ -643,6 +643,10 @@ impl App {
                 if self.visible && !self.game {
                     self.refresh_keyboard(false);
                 }
+                // Keep a recent picture of what is in front, for its preview once it is minimized.
+                if !self.run.hands_off {
+                    self.capture_foreground();
+                }
                 self.after(Tick::Look, 2000);
             }
             Tick::Cover => {
@@ -960,6 +964,9 @@ impl App {
             self.refresh_keyboard(false);
             self.st.attention.remove(&h);
             self.dirty |= topic::APPS;
+            if self.st.wins.iter().any(|w| w.hwnd == h && !w.minimized) {
+                self.capture_windows(vec![h]);
+            }
             let seen = self.st.owner.get(&h).cloned();
             if let Some(id) = seen {
                 if self.st.apps.iter().any(|a| a.id == id) {
@@ -1061,6 +1068,12 @@ impl App {
             Msg::Copied(c) => self.copied(c),
             Msg::Dragged => self.drag_on(),
             Msg::Taken(yes) => self.taken(yes),
+            Msg::Snapshot(h, p) => {
+                if let Some(p) = p.filter(|_| st.wins.iter().any(|w| w.hwnd == h)) {
+                    st.snapshots.borrow_mut().insert(h, Bitmap::new(p.w, p.h, p.bgra));
+                    self.dirty |= topic::APPS;
+                }
+            }
             Msg::Icon(k, p) => {
                 // Whatever is still in use will be asked for again.
                 if st.icons.borrow().len() > 500 {
@@ -1444,6 +1457,8 @@ impl App {
             self.dirty |= topic::APPS;
         }
         self.st.wins = list;
+        let live: std::collections::HashSet<isize> = self.st.wins.iter().map(|w| w.hwnd).collect();
+        self.st.snapshots.borrow_mut().retain(|h, _| live.contains(h));
         self.reproject();
         self.activated();
         if let Some(p) = &self.passing {
@@ -1838,10 +1853,33 @@ impl App {
             self.dirty |= topic::VIEW;
         }
     }
+    /// Keep a recent picture of the window in front while it is visible.
+    fn capture_foreground(&self) {
+        let h = wins::foreground();
+        if self.st.wins.iter().any(|w| w.hwnd == h && !w.minimized) {
+            self.capture_windows(vec![h]);
+        }
+    }
+    /// Take fresh pictures of these visible windows in the background, so their previews still show something when minimized.
+    fn capture_windows(&self, list: Vec<isize>) {
+        if list.is_empty() {
+            return;
+        }
+        let link = self.link.clone();
+        util::thread("snapshot", move || {
+            for h in list {
+                if let Some(p) = wins::snapshot(h, 480) {
+                    link.send(Msg::Snapshot(h, Some(p)));
+                }
+            }
+        });
+    }
     /// Open by pointing: no keyboard, and it leaves with the pointer.
     pub fn open_soft(&mut self, what: What, monitor: isize, from: Rect) {
         if let What::Windows(id) = &what {
             self.remember_windows(id, monitor);
+            let list: Vec<isize> = self.st.windows_on(id, monitor).iter().filter(|w| !w.minimized).map(|w| w.hwnd).collect();
+            self.capture_windows(list);
         }
         self.shown.panel = Some(Panel { what, monitor, from });
         self.shown.tip = None;
@@ -1878,7 +1916,12 @@ impl App {
                 }
             }
             What::Clips => self.open_clips(),
-            What::Windows(id) => self.remember_windows(id, self.st.monitor),
+            What::Windows(id) => {
+                let monitor = self.st.monitor;
+                self.remember_windows(id, monitor);
+                let list: Vec<isize> = self.st.windows_on(id, monitor).iter().filter(|w| !w.minimized).map(|w| w.hwnd).collect();
+                self.capture_windows(list);
+            }
             What::Overflow => tray::refresh(),
             What::Keyboard => self.refresh_keyboard(true),
             What::Calendar | What::Home => {
