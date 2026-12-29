@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.47 - Smooth Plus by Zn1ght
+
+### English
+
+- Center every icon, clock line and label in the vertical Dock, including the battery and weather indicators, and keep all icons and text unclipped.
+
+### Vietnamese
+
+- Canh giữa toàn bộ icon, đồng hồ và chữ trên Dock dọc, gồm cả icon pin và thời tiết, và không để icon hay chữ bị cắt.
+
 ## 1.0.46 - Smooth Plus by Zn1ght
 
 ### English
