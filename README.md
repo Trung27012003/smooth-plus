@@ -7,38 +7,75 @@
 Smooth Plus takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program
 written in Rust, drawn by the compositor that Windows itself uses. No browser engine, no background service, no account.
 
-> **State: 0.5, early.** It runs, and it is careful with your taskbar, but it is young, so expect
-> rough edges. `smooth --try` starts it next to the normal taskbar and changes nothing.
+> **Current release: 1.0.18** ([download](https://github.com/Z-n1ght/smooth-plus/releases/latest)) for Windows 11 x64.
+> It runs natively and is careful with your taskbar. `smooth.exe --try` starts it beside the normal taskbar and changes nothing.
 
 ## Smooth Plus by Zn1ght (English first)
 
-Smooth Plus by **Zn1ght** is a community modification of [Smooth by fursonek](https://github.com/fursonek/smooth) (with the earlier community changes from `100dayvibecoding/smooth-pro`). It keeps the original project’s native Windows shell approach and extends it with additional Taskbar layout, Home, appearance, widget, tray, browser-profile, folder, preset, context-rule and MSI installation controls — plus a Vietnamese lunar calendar, Vietnamese Telex (IME) search, a merged status/tray dock with Home, Task Manager and update buttons, dock drag-volume, and an in-app updater that can check this project’s releases.
+Smooth Plus by **Zn1ght** is a community modification of [Smooth by fursonek](https://github.com/fursonek/smooth) (with the earlier community changes from `100dayvibecoding/smooth-pro`). It keeps the original project’s native Windows shell approach and extends it with additional Taskbar layout, Home, appearance, widget, tray, browser-profile, folder, preset, context-rule and MSI installation controls.
+
+**What this fork adds (1.0.18):**
+- **Dock:** the status box and hidden-icons button are merged into one dock, with Home and Task Manager buttons; every icon can be dragged between the dock and the hidden-icons panel. New defaults: divided dark dock, hidden Home tile, hidden optional widgets and auto-hide.
+- **Auto-hide:** the dock rises when the pointer touches the bottom edge over a maximised window or a movie, gives the edge to full-screen games, and retracts as soon as the pointer moves into another window near the edge — so it no longer sits over text boxes such as Zalo’s message box.
+- **Search on the dock:** a search box right of Start; type directly into it, toggle it on or off in *Settings → Taskbar*. Typing with the Windows Vietnamese Telex IME works inline with live app suggestions; results are centred over the dock.
+- **Start menu:** opens starting from the left edge of the dock instead of spilling to the left; All apps keeps the 3 most recently installed and 3 most recently opened apps at the top.
+- **Vietnamese:** Vietnamese lunar calendar in the calendar panel (lunar day under each solar day, `1/11` on the first day, `N` for a leap month), Vietnamese Telex IME search, and full Vietnamese interface.
+- **Window previews:** pointing at a window thumbnail switches to that window immediately; moving across the previews switches between the windows of an app while the cards stay in fixed positions.
+- **Drag and drop:** drag files or images from a folder onto an app button on the dock and wait a moment — its window comes forward so you can drop them into the app; dropping directly on the button also opens the files with that app and keeps them in the stash.
+- **Status box:** pointing at a button nudges only that button up, and pressing it no longer sinks the whole cluster.
+- **Tools:** a screenshot button right of the notification bell (presses Caps Lock Ctrl Alt S; falls back to Windows Snipping Tool when Zalo is not running), hold-and-drag the volume button on the dock to change volume, and an in-app updater in Quick settings (GitHub Releases of this repository or your own HTTPS manifest with SHA-256).
+- **Shortcuts fixed:** Ctrl+Esc opens Start, Win+Ctrl+V opens the sound page, and releasing Win after another modifier does not open Start by mistake.
 
 **Author and maintainer:** Zn1ght
 **Repository:** [github.com/Z-n1ght/smooth-plus](https://github.com/Z-n1ght/smooth-plus)
 **Upstream source:** [github.com/fursonek/smooth](https://github.com/fursonek/smooth)
-**Modified project:** Smooth Plus by Zn1ght, released under the applicable terms of the upstream GPL-3.0 project.
+**Modified project:** Smooth Plus by Zn1ght, released under the applicable terms of the upstream GPL-3.0 project. Credit also goes to the earlier community fork `100dayvibecoding/smooth-pro`.
 
 ### Tiếng Việt
 
-Smooth Plus by **Zn1ght** là bản mod cộng đồng dựa trên [Smooth của fursonek](https://github.com/fursonek/smooth) (kế thừa các thay đổi cộng đồng trước đó từ `100dayvibecoding/smooth-pro`). Dự án giữ hướng tiếp cận native Windows của bản gốc và mở rộng các tùy chọn Taskbar, Home, appearance, widget, system tray, profile trình duyệt, folder icon, preset, context rule và cài đặt MSI — cùng lịch âm Việt Nam, tìm kiếm bằng Telex (IME), dock gộp trạng thái/khay với nút Home, Task Manager và cập nhật, kéo chỉnh âm lượng trên dock, và trình tự cập nhật trong app kiểm tra bản mới từ kho này.
+Smooth Plus by **Zn1ght** là bản mod cộng đồng dựa trên [Smooth của fursonek](https://github.com/fursonek/smooth) (kế thừa các thay đổi cộng đồng trước đó từ `100dayvibecoding/smooth-pro`). Dự án giữ hướng tiếp cận native Windows của bản gốc và mở rộng các tùy chọn Taskbar, Home, giao diện, widget, system tray, profile trình duyệt, folder icon, preset, context rule và cài đặt MSI.
+
+**Những gì bản này thêm và sửa (1.0.18):**
+- **Dock:** gộp hộp trạng thái và nút icon ẩn thành một dock, thêm nút Home và Task Manager; mọi icon kéo thả được giữa dock và bảng icon ẩn. Mặc định mới: dock chia ô nền tối, ẩn ô Home, ẩn bớt widget và tự ẩn.
+- **Tự ẩn thông minh:** dock trồi lên khi con trỏ chạm mép dưới lúc xem phim hoặc cửa sổ maximize, nhường mép cho game full-screen, và tự thu lại ngay khi con trỏ rời dock vào cửa sổ khác ở gần mép dưới — không còn nằm che ô soạn tin nhắn Zalo hay các ô nhập liệu.
+- **Tìm kiếm trên dock:** ô tìm kiếm ngay bên phải Start, gõ trực tiếp vào đó và bật/tắt trong *Cài đặt → Taskbar*. Gõ tiếng Việt bằng bộ gõ Telex (IME) hiện chữ đang ghép và gợi ý app ngay; kết quả căn giữa trên dock.
+- **Menu Start:** bắt đầu từ mép trái của dock thay vì lệch sang trái; All apps giữ 3 app mới cài và 3 app mới mở ở đầu danh sách.
+- **Tiếng Việt:** lịch âm Việt Nam trong bảng lịch (ngày âm dưới ngày dương, mùng 1 hiện `1/11`, tháng nhuận có `N`), tìm kiếm bằng Telex IME và giao diện tiếng Việt đầy đủ.
+- **Ảnh xem trước cửa sổ:** rê chuột vào ảnh xem trước của cửa sổ nào là chuyển ngay sang cửa sổ đó; di chuột qua lại giữa các cửa sổ của cùng app mà các ảnh vẫn cố định vị trí.
+- **Kéo thả tệp:** kéo tệp hoặc ảnh từ thư mục vào nút app trên dock rồi giữ khoảng 0,25 giây — cửa sổ app tự hiện lên trước để thả tệp vào; thả thẳng lên nút app cũng mở tệp bằng app đó và vẫn lưu vào stash.
+- **Cụm trạng thái:** rê chuột tới icon nào chỉ icon đó nhích lên, bấm vào không còn làm lún cả cụm.
+- **Tiện ích:** nút chụp màn hình bên phải chuông thông báo (gửi Caps Lock Ctrl Alt S; nếu Zalo không chạy sẽ dùng Snipping Tool của Windows), giữ và kéo nút âm lượng trên dock để chỉnh âm lượng, nút cập nhật trong Quick settings (lấy từ GitHub Releases của kho này hoặc manifest HTTPS riêng kèm SHA-256).
+- **Sửa phím tắt:** Ctrl+Esc mở Start, Win+Ctrl+V mở trang âm thanh, nhả phím Win sau phím khác không còn mở nhầm Start.
 
 **Tác giả và maintainer:** Zn1ght
 **Kho mã nguồn:** [github.com/Z-n1ght/smooth-plus](https://github.com/Z-n1ght/smooth-plus)
 **Nguồn upstream:** [github.com/fursonek/smooth](https://github.com/fursonek/smooth)
-**Tên dự án hiện tại:** Smooth Plus by Zn1ght.
+**Tên dự án hiện tại:** Smooth Plus by Zn1ght. Ghi nhận thêm các đóng góp cộng đồng trước đó từ `100dayvibecoding/smooth-pro`.
+
 ## What it does
 
 **The bar** has one island per thing: apps, date and weather, memory, processor, disks, network, AI plan limits, GitHub
-activity, screen time, wallpaper. Drag islands and apps to reorder them. Icons grow under the pointer, windows show live
-previews that can be dragged to where the window should go, a program that wants you turns amber. It appears on every
-screen, at the bottom or at the top, with the system tray on the right. It can hide by itself, always or only
-while a window reaches it: touch the edge of the screen and it comes out from under the pointer, spreading to both
-sides.
+activity, screen time, wallpaper. Drag islands and apps to reorder them. Icons grow under the pointer, a program that wants
+you turns amber. It appears on every screen, at the bottom or at the top, with the system tray on the right. It can hide by
+itself, always or only while a window reaches it: touch the edge of the screen and it comes out from under the pointer,
+spreading to both sides. When hidden, it retracts again as soon as the pointer moves back into another window near the edge,
+so it never stays over a message box or text field.
 
-Hover over a player on the bar to play, pause or skip tracks from its window preview. Smooth shows the controls the
-player offers to Windows when it can match the app to a single media session. Turn off *Settings → Home panel → Music*
-to hide these controls.
+**The divided dock** (the default) merges the status box, clock, hidden-icons arrow, pinned notification icons, Home, Task
+Manager and the screenshot button into one glass box. Drag any icon between the status box and the hidden-icons panel, or
+drag the volume button sideways to change the volume. Pointing at a button nudges only that button up; pressing it gives
+way on its own instead of sinking the whole box.
+
+**Window previews.** Hovering an app on the dock shows live thumbnails of its windows, with a close button on each. Point at
+a thumbnail to switch straight to that window; moving across the previews switches between the windows while the cards stay
+in the same places. Drag a preview to move the window there (also to another screen); <kbd>Esc</kbd> puts it back. Hovering
+a player's preview also shows previous, play/pause and next controls when Smooth Plus can match the app to a single media
+session. Turn off *Settings → Home panel → Music* to hide these controls.
+
+**Drag and drop.** Drag files onto the pill to keep them in the stash. Drag files or images from a folder onto an app button
+on the dock and rest there for a moment: the app's window comes forward, ready to receive the drop (for example, drag an
+image onto Zalo's button, then drop it into Zalo). Dropping directly on the button also opens the files with that app and
+keeps them in the stash.
 
 **It answers to the touch.** Icons give way when pressed and hop when they open something, until its window is there. Buttons
 light up from the point of the click, islands rise to meet the pointer. There is a calm style without the bounces, and
@@ -55,13 +92,21 @@ notification, a volume change, a microphone or camera in use, a login code to co
 Type to search, arrows to choose, and <kbd>Enter</kbd> puts it right where you were typing. What you use often can be kept for good.
 
 **A screenshot** flies into the pill and waits there for a few seconds. Drag it straight into a chat or a folder, or point at it for a
-closer look and draw on it. If you do nothing, it goes away by itself, and is in the list if you need it later.
+closer look and draw on it. If you do nothing, it goes away by itself, and is in the list if you need it later. The screenshot
+button right of the notification bell presses <kbd>Caps Lock</kbd>+<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> (Zalo's capture
+shortcut); when Zalo is not running it opens the Windows Snipping Tool instead.
 
 ![The clipboard list and a screenshot in the pill](docs/images/clipboard.jpg)
 
+**Search on the dock.** The search box right of Start is typed into directly and can be switched on or off under
+*Settings → Taskbar → Search box on the taskbar*. Suggestions appear as you type, including while the Windows Vietnamese
+Telex input method is still composing; results open centred over the dock. When the search box is focused, the search
+results replace the Start menu.
+
 **Start and search** open with the Windows key: apps, Steam games, settings, files, sums, a few words with a meaning
 of their own (`timer 10`, `yt lo-fi`, `gh rust`), and the web. A right click on an app pins it, runs it as administrator, shows where
-its file is, or uninstalls it.
+its file is, or uninstalls it. The Start menu begins at the left edge of the dock, and *All apps* keeps the 3 most recently
+installed and 3 most recently opened apps at the top.
 
 **Alt+Tab** shows live windows. Type to filter, press a number to jump, Delete to close.
 
@@ -75,7 +120,9 @@ permission, and a click opens that thread. Off until you switch it on under *Not
 
 **Quick settings** hold Wi-Fi, Bluetooth, sound output, a volume for every app, brightness (external monitors too), power
 mode, colour picker and night light. Click the network, volume or battery icon to open it. Right-click an icon for its
-own menu. Scroll over the status area to change the volume or middle-click the speaker to toggle mute.
+own menu. Scroll over the status area to change the volume or middle-click the speaker to toggle mute. The update button
+in Quick settings checks this repository's GitHub Releases (or your own HTTPS manifest with SHA-256), shows what is new and
+installs a new version with a rollback guard; the three-dot button collapses Quick settings back to the bar.
 
 ![Light theme: weather, home panel and Start](docs/images/light.jpg)
 
@@ -85,6 +132,9 @@ and values for screen readers, and no movement when Windows is told to show no a
 | Keys | |
 |---|---|
 | <kbd>Win</kbd> | Start and search |
+| <kbd>Ctrl</kbd>+<kbd>Esc</kbd> | Start |
+| <kbd>Win</kbd>+<kbd>Ctrl</kbd>+<kbd>V</kbd> | sound page in Quick settings |
+| <kbd>Caps Lock</kbd>+<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> | the screenshot button's shortcut (Zalo capture, or Windows Snipping Tool when Zalo is not running) |
 | <kbd>Win</kbd>+<kbd>1</kbd>…<kbd>9</kbd> | that app on the bar; with <kbd>Shift</kbd> a new window |
 | <kbd>Win</kbd>+<kbd>A</kbd> | quick settings |
 | <kbd>Win</kbd>+<kbd>B</kbd> | focus background apps. Use arrows to choose an icon, <kbd>Enter</kbd> to activate it, <kbd>Shift</kbd>+<kbd>F10</kbd> for its menu and <kbd>Esc</kbd> to close |
@@ -108,7 +158,12 @@ Drag a tile on the bar, or use *Move left* and *Move right* in its menu. In *Set
 a row and then its destination, or use the arrows. Press <kbd>Esc</kbd> to cancel. The same page lets you lock dragging
 on the bar, adjust spacing, switch to compact readings and bring back hidden widgets.
 
-To use Vietnamese, select *Settings → General → Language → Tiếng Việt*.
+To use Vietnamese, select *Settings → General → Language → Tiếng Việt*. Search understands Vietnamese with or without
+accents, and the Windows Vietnamese Telex input method works inline in the search fields.
+
+*Settings → Taskbar* has a switch for the **Search box on the taskbar** (the search box right of Start) so you can turn it
+on or off at will; on narrow screens it hides itself to leave room for apps. The same page sets Taskbar alignment, auto-hide,
+Home tile, tile order, spacing, floating panels and multi-screen behaviour.
 
 Turn on *Settings → Taskbar → Floating panels* to open Start, search, quick settings and other panels above the bar without moving its icons.
 If the bar is at the top, panels open below it. Turn the switch off to let the islands expand again.
@@ -119,27 +174,40 @@ whether each shows all open apps or only those with a window on that screen.
 **System tray.** Click the arrow to see hidden icons. Drag icons between this panel and the bar to pin or unpin them.
 Drag within either area to change their order. On narrow monitors extra pins move into the panel until there is room again.
 *Settings → System tray* controls the position, grid size, status buttons, privacy indicators and clock.
-The language indicator follows the focused window. Select it to pick a keyboard layout. During initial setup Smooth
+The language indicator follows the focused window. Select it to pick a keyboard layout. During initial setup Smooth Plus
 pins a running EVKey or UniKey switch if the tray has no pins yet.
 
-Click the clock or bell to see the month, agenda and notifications. The moon button quiets Smooth alerts.
-Right-click the clock for the Windows notification centre. Select the far right corner to show or restore the desktop.
+Click the clock or bell to see the month, agenda and notifications. The calendar includes the Vietnamese lunar calendar:
+the lunar day sits under each solar day, the first day of a lunar month shows `1/11` and a leap month is marked `N`.
+The moon button quiets Smooth Plus alerts. Right-click the clock for the Windows notification centre. Select the far right corner
+to show or restore the desktop.
 
 ## Your taskbar always comes back
 
 Replacing a part of the system is only acceptable if it can never leave you without one.
 
 - What the taskbar was like is written down **before** it is hidden.
-- A second, tiny process waits for the first. When Smooth quits, crashes or is killed, even together with its process tree, that one
-  puts the taskbar back. After a crash it also starts Smooth again, unless it had been running for less than a minute.
+- A second, tiny process waits for the first. When Smooth Plus quits, crashes or is killed, even together with its process tree, that one
+  puts the taskbar back. After a crash it also starts Smooth Plus again, unless it had been running for less than a minute.
 - No system file is touched, nothing is injected into other programs, no administrator rights are needed.
-- If all else fails: `smooth --restore`.
+- If all else fails: `smooth.exe --restore`.
 
 ## Getting it
 
-Run the `Smooth-Plus-<version>-x64.msi` installer on Windows 11 x64. It installs for the current user in
-`%LOCALAPPDATA%\Programs\Smooth Plus`. Open **Smooth Plus** from Start. The package is unsigned and Windows may show
-a warning on first use.
+Download the latest release from [github.com/Z-n1ght/smooth-plus/releases](https://github.com/Z-n1ght/smooth-plus/releases):
+
+- `Smooth-Plus-<version>-x64.msi` — the installer for Windows 11 x64. It installs for the current user in
+  `%LOCALAPPDATA%\Programs\Smooth Plus`. Open **Smooth Plus** from Start. The package is unsigned and Windows may show a
+  warning on first use.
+- `smooth.exe` — the standalone program. Put it in any folder you like and run it; the in-app updater can replace it with a
+  newer release from this repository (or your own HTTPS manifest with SHA-256). Quit Smooth Plus from its bar menu before
+  installing a newer MSI.
+
+Updates are also available inside the app: open **Quick settings → New version** (the circular-arrow button) or
+*Settings → About*, where it checks GitHub Releases, shows what changed and installs the new version with a rollback guard.
+Turn automatic checks off under *Settings → About → Look for new versions*. Use
+*Settings → Apps → Installed apps → Smooth Plus* to remove the MSI version. Settings, to-dos, events and the clipboard
+stash live in `%LOCALAPPDATA%\Smooth Plus` and survive upgrades and removal.
 
 To build the installer locally, use [Rust](https://rustup.rs) with the x64 MSVC toolchain, the Visual Studio C++ build
 tools and the .NET 10 SDK. In PowerShell at the repository root run
@@ -155,8 +223,10 @@ To try the installed program beside the Windows taskbar, run the following in Po
 & "$env:LOCALAPPDATA\Programs\Smooth Plus\smooth.exe" --try
 ```
 
-Quit Smooth from its bar menu before installing a newer MSI. Use *Settings → Apps → Installed apps → Smooth Plus*
-to remove it. Settings, to-dos and events live in `%LOCALAPPDATA%\Smooth` and survive upgrades and removal.
+## What's new in each release
+
+Every release has its changes in [CHANGELOG.md](CHANGELOG.md), and the same notes are shown inside the app before it
+updates.
 
 ## What it costs
 
@@ -164,7 +234,7 @@ Release build, Ryzen 7 9800X3D, Radeon RX 7900 XTX, Windows 11 build 26300, Dece
 
 | | |
 |---|---|
-| Program file | 3.6 MB, nothing beside it |
+| Program file | about 5.3 MB, nothing beside it |
 | From starting it to seeing the bar | 120–150 ms |
 | Private memory, one 1080p screen | 25 MB; 36 MB after Start has shown its apps |
 | Private memory, three screens | 37 MB |
@@ -190,7 +260,7 @@ program. Other network features depend on what you enable.
 
 Login codes are found by looking at notifications on your computer, and stay there. The clipboard list, pictures included, is
 a folder on your computer and nothing else. It can be switched off, and leaves out what password managers mark as private. AI plan limits come from files T3 Code and Codex keep on your computer and from the
-status line of Claude Code, which you can connect in the settings; Smooth never signs in anywhere for them. The pictures of
+status line of Claude Code, which you can connect in the settings; Smooth Plus never signs in anywhere for them. The pictures of
 people in notifications come from the list of notifications Windows keeps.
 
 ## Limits from anywhere
@@ -216,7 +286,7 @@ may be left out. For several accounts, give a list of these, or `{"accounts": [.
   Alt+Tab behave as usual there.
 - Some parts have only been tested with made-up data, because the computer they were written on does not have the hardware:
   battery, laptop brightness, joining a Wi-Fi network.
-- Not tried at all: touch screens, input method editors, games in exclusive full screen, ARM64.
+- Not tried at all: touch screens, games in exclusive full screen, ARM64.
 
 ## The code
 
@@ -237,4 +307,6 @@ The film and the banner above are code too: see [`film`](film).
 The program is free software under the [GNU GPL, version 3](LICENSE). `motion`, `shapes` and `compose` can be used in anything, under
 MIT or Apache 2.0. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0.
 
-Smooth is an independent project, not affiliated with or endorsed by Microsoft. Windows is a trademark of Microsoft.
+Smooth Plus by Zn1ght is a community modification of [Smooth by fursonek](https://github.com/fursonek/smooth), with earlier
+community changes from `100dayvibecoding/smooth-pro`. It is an independent project, not affiliated with or endorsed by
+Microsoft. Windows is a trademark of Microsoft.
