@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.31 - Smooth Plus by Zn1ght
+
+### English
+
+- Add New version shortcut below Appearance in Settings
+
+### Vietnamese
+
+- Add New version shortcut below Appearance in Settings
+
 ## 1.0.30 - Smooth Plus by Zn1ght
 
 ### English
