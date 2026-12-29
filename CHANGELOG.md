@@ -1,5 +1,29 @@
 # Changes
 
+## 1.0.36 - Smooth Plus by Zn1ght
+
+### English
+
+- Search files automatically from visible IME composition text without waiting for Enter. Use the same query for instant apps, background scans and incoming results, with a 150 ms typing debounce.
+
+### Vietnamese
+
+- Tự tìm tệp theo chữ đang gõ, kể cả khi bộ gõ còn ghép chữ, không cần Enter. Đồng bộ từ khóa giữa tìm app, quét nền và nhận kết quả; bắt đầu sau khoảng 150 ms ngừng gõ.
+
+## 1.0.35 - Smooth Plus by Zn1ght
+
+### English
+
+- Keep instant app search in its own tab; add a separate Files and folders tab with pagination and scan progress.
+- Search filenames directly on local/removable drives, including unindexed folders, without Everything or Windows Search. A single low-priority worker streams results and cancels when the query changes or search closes.
+- Match Vietnamese names without accents, report skipped/inaccessible folders and the 500-result limit. No file contents are read; directory links and automatic network-share scans are excluded.
+
+### Vietnamese
+
+- Giữ tìm ứng dụng tức thì ở mục riêng; thêm mục Tệp & thư mục có phân trang và tiến độ quét.
+- Tự tìm tên tệp trên ổ cục bộ/ổ rời, kể cả thư mục chưa lập chỉ mục, không cần Everything hay Windows Search. Một luồng nền ưu tiên thấp trả dần kết quả và dừng khi đổi từ khóa hoặc đóng tìm kiếm.
+- Tìm tiếng Việt không dấu, báo thư mục bị bỏ qua/không có quyền và giới hạn 500 kết quả. Không đọc nội dung tệp, không đi theo liên kết thư mục hoặc tự quét ổ mạng.
+
 ## 1.0.34 - Smooth Plus by Zn1ght
 
 ### English

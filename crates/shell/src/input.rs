@@ -1237,9 +1237,16 @@ impl App {
     pub fn edited(&mut self, f: Field) {
         match f {
             Field::Search => {
-                let q = self.st.shown_draft(f);
+                let q = self.st.search_query();
                 (self.st.results, self.st.selected) = (crate::search::results(&self.st, &q), 0);
-                self.later(Tick::Files, 120);
+                self.st.file_turn = crate::jobs::cancel_files();
+                self.st.files = Default::default();
+                self.st.file_searching = self.st.cfg.search.files && q.trim().chars().count() >= 2;
+                crate::search::select_page(&mut self.st, 0);
+                self.cancel(Tick::Files);
+                if self.st.file_searching {
+                    self.later(Tick::Files, 150);
+                }
                 self.dirty |= topic::SEARCH;
                 self.sync_bar_search();
             }
@@ -1285,7 +1292,7 @@ impl App {
             return;
         }
         let menu = self.shown.menu.is_some();
-        let searching = (self.panel() == Some(&What::Start) || bar) && !self.st.draft(Field::Search).trim().is_empty();
+        let searching = (self.panel() == Some(&What::Start) || bar) && !self.st.search_query().is_empty();
         match k {
             VK_ESCAPE if bar => {
                 if self.st.draft(Field::Search).is_empty() {
@@ -1328,13 +1335,21 @@ impl App {
                 return;
             }
             _ if self.clips_key(k, ctrl) => return,
+            VK_TAB if ctrl && searching => {
+                let files = !self.st.search_files;
+                self.act(Act::SearchFiles(files), self.keyboard());
+                return;
+            }
             VK_TAB if bar => return,
             VK_TAB => return self.step(if shift { -1 } else { 1 }),
             VK_UP | VK_DOWN if menu => return self.step(if k == VK_UP { -1 } else { 1 }),
             VK_UP | VK_DOWN if searching && self.focus.is_none() => {
-                let n = self.st.results.len().min(crate::views::start::ROWS);
-                if n > 0 {
-                    self.st.selected = (self.st.selected + if k == VK_UP { n - 1 } else { 1 }) % n;
+                let indices = crate::search::indices(&self.st);
+                if !indices.is_empty() {
+                    let here = indices.iter().position(|i| *i == self.st.selected).unwrap_or(0);
+                    let next = (here + if k == VK_UP { indices.len() - 1 } else { 1 }) % indices.len();
+                    self.st.selected = indices[next];
+                    self.st.search_page = next / crate::views::start::ROWS;
                     self.dirty |= topic::SEARCH;
                 }
                 return;

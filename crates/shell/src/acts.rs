@@ -78,6 +78,18 @@ impl App {
                 }
             }
             Act::Close => self.close(true),
+            Act::SearchFiles(files) => {
+                self.st.search_files = files;
+                crate::search::select_page(&mut self.st, 0);
+                self.focus = None;
+                self.dirty |= topic::SEARCH;
+            }
+            Act::SearchPage(by) => {
+                let page = (self.st.search_page as isize + by).max(0) as usize;
+                crate::search::select_page(&mut self.st, page);
+                self.focus = None;
+                self.dirty |= topic::SEARCH;
+            }
 
             Act::App(id) | Act::NewWindow(id) if id.starts_with("folder:") => {
                 self.open_menu(What::Menu(Menu::Folder(id["folder:".len()..].into())), at.monitor, at.x, at.y);

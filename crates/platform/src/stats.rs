@@ -204,9 +204,9 @@ fn drive_times(n: u32) -> Option<(i64, i64)> {
     ask::<DISK_PERFORMANCE>(&format!(r"\\.\PhysicalDrive{n}"), IOCTL_DISK_PERFORMANCE).map(|p| (p.IdleTime, p.QueryTime))
 }
 
-/// The letters of the disks that are built in, or behave like it.
-pub(crate) fn fixed() -> Vec<char> {
-    letters(false)
+/// Local fixed and removable drives; never automatically crawl a mapped network share.
+pub(crate) fn local() -> Vec<char> {
+    letters(true)
 }
 fn letters(removable: bool) -> Vec<char> {
     const FIXED: u32 = 3;

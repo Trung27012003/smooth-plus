@@ -688,9 +688,9 @@ impl App {
                 }
             }
             Tick::Files => {
-                let q = self.st.draft(Field::Search).trim().to_string();
+                let q = self.st.search_query();
                 if self.st.cfg.search.files && q.chars().count() >= 2 {
-                    jobs::files(&self.link, q);
+                    jobs::files(&self.link, q, self.st.file_turn);
                 }
             }
             Tick::Towns => {
@@ -1166,11 +1166,23 @@ impl App {
                 st.recent = v;
                 self.dirty |= topic::SEARCH;
             }
-            Msg::Files(q, v) => {
-                if st.draft(Field::Search).trim() == q {
+            Msg::Files(turn, q, mut update) => {
+                if st.cfg.search.files && st.file_turn == turn && st.search_query() == q {
+                    let selected = st.results.get(st.selected).map(|h| h.icon.clone());
                     st.results.retain(|h| !matches!(h.icon, IconRef::File(_)));
-                    st.results.extend(v.iter().map(crate::search::file_hit));
+                    st.results.extend(update.hits.iter().map(crate::search::file_hit));
                     crate::search::sort(&mut st.results);
+                    update.hits.clear();
+                    st.file_searching = !update.finished;
+                    st.files = update;
+                    let indices = crate::search::indices(st);
+                    if let Some(i) = indices.iter().copied().find(|i| selected.as_ref() == Some(&st.results[*i].icon)) {
+                        st.selected = i;
+                        st.search_page = indices.iter().position(|x| *x == i).unwrap_or(0) / crate::views::start::ROWS;
+                    } else {
+                        let page = st.search_page;
+                        crate::search::select_page(st, page);
+                    }
                     self.dirty |= topic::SEARCH;
                 }
             }
@@ -1460,12 +1472,20 @@ impl App {
         if self.panel() != Some(&What::Start) {
             return;
         }
-        let q = self.st.draft(Field::Search).to_string();
+        let q = self.st.search_query();
         if q.trim().is_empty() {
             return;
         }
+        let selected = self.st.results.get(self.st.selected).map(|h| h.icon.clone());
         self.st.results = crate::search::refresh(&self.st, &q, &self.st.results);
-        self.st.selected = self.st.selected.min(self.st.results.len().saturating_sub(1));
+        let indices = crate::search::indices(&self.st);
+        if let Some(i) = indices.iter().copied().find(|i| selected.as_ref() == Some(&self.st.results[*i].icon)) {
+            self.st.selected = i;
+            self.st.search_page = indices.iter().position(|x| *x == i).unwrap_or(0) / crate::views::start::ROWS;
+        } else {
+            let page = self.st.search_page;
+            crate::search::select_page(&mut self.st, page);
+        }
     }
 
     /// Exchange pins that cannot be started for the apps they stand for.
@@ -1769,6 +1789,11 @@ impl App {
 
     /// Open a panel. `from`: what it belongs to; found out when not given.
     pub fn open(&mut self, what: What, monitor: Option<isize>, from: Option<Rect>) {
+        if what != What::Start && self.panel() == Some(&What::Start) {
+            self.st.file_turn = jobs::cancel_files();
+            self.cancel(Tick::Files);
+            self.st.file_searching = false;
+        }
         if !matches!(what, What::Settings(_)) && self.st.editor.previewing() {
             self.cancel_design();
         }
@@ -1859,6 +1884,8 @@ impl App {
         }
         self.close_menu();
         self.st.bar_search = true;
+        self.st.search_files = false;
+        self.st.search_page = 0;
         self.st.monitor = monitor;
         self.st.drafts.insert(Field::Search, TextBox::default());
         (self.st.results, self.st.selected) = (vec![], 0);
@@ -1882,6 +1909,9 @@ impl App {
         if !self.st.bar_search {
             return;
         }
+        self.st.file_turn = jobs::cancel_files();
+        self.cancel(Tick::Files);
+        self.st.file_searching = false;
         let prev = self.before;
         self.before = 0;
         self.st.bar_search = false;
@@ -2001,6 +2031,8 @@ impl App {
                 if !self.st.bar_search {
                     self.st.drafts.insert(Field::Search, TextBox::default());
                     (self.st.results, self.st.selected) = (vec![], 0);
+                    self.st.search_files = false;
+                    self.st.search_page = 0;
                 }
                 self.set_field(Some(Field::Search));
                 self.st.opened_apps = os::apps::recent_used();
@@ -2083,6 +2115,9 @@ impl App {
             self.close_menu();
             return;
         }
+        self.st.file_turn = jobs::cancel_files();
+        self.cancel(Tick::Files);
+        self.st.file_searching = false;
         if self.st.bar_search {
             self.st.bar_search = false;
             self.bar_search_open = false;

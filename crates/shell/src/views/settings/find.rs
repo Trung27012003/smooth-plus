@@ -64,6 +64,7 @@ fn results(query: &str) -> Vec<(Page, &'static str, Option<Island>)> {
         (Context, "Screens", "màn hình monitor"),
         (Context, "Automatic appearance", "quy tắc pin thay đổi giao diện ban đêm"),
         (General, "Language", "ngôn ngữ tiếng việt"),
+        (Search, "Find files", "tìm tệp thư mục quét ổ đĩa file folder search scan"),
         (General, "Start with Windows", "khởi động cùng windows"),
         (General, "What to call you", "tên hiển thị"),
         (General, "Step aside for games", "trò chơi game fullscreen"),

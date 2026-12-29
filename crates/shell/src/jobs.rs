@@ -51,7 +51,7 @@ pub enum Msg {
     Pins(Vec<smooth_core::tasks::Shortcut>),
     Name(String, String),
     Recent(Vec<(String, String)>),
-    Files(String, Vec<os::files::Hit>),
+    Files(u64, String, os::files::Update),
     Weather(Option<Weather>),
     Towns(Vec<Town>),
     Events(Vec<Event>),
@@ -282,23 +282,44 @@ pub fn wallpapers(link: &Link) {
 }
 
 static QUERY: AtomicU64 = AtomicU64::new(0);
-pub fn files(link: &Link, query: String) {
-    let link = link.clone();
-    let turn = QUERY.fetch_add(1, SeqCst) + 1;
+static FILE_REQUEST: Mutex<Option<(u64, Link, String)>> = Mutex::new(None);
+static FILE_WORKER: AtomicBool = AtomicBool::new(false);
+
+/// Invalidate immediately on editing/closing, not only when the next debounce expires.
+pub fn cancel_files() -> u64 {
+    QUERY.fetch_add(1, SeqCst) + 1
+}
+
+/// A single low-priority worker; rapid typing replaces pending requests rather than
+/// spawning concurrent disk scans. No background scan runs when search is closed.
+pub fn files(link: &Link, query: String, turn: u64) {
+    let mut pending = FILE_REQUEST.lock().unwrap();
+    *pending = Some((turn, link.clone(), query));
+    if FILE_WORKER.swap(true, SeqCst) {
+        return;
+    }
+    drop(pending);
     thread("files", move || {
-        const MAX: usize = 8;
-        // Something else may be typed in the meantime.
-        let current = || QUERY.load(SeqCst) == turn;
-        let mut hits = os::files::search(&query, MAX).unwrap_or_default();
-        if current() {
-            link.send(Msg::Files(query.clone(), hits.clone()));
+        unsafe {
+            use windows::Win32::System::Threading::*;
+            let _ = SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
         }
-        if hits.len() < MAX && current() {
-            let more = os::files::elsewhere(&query, MAX - hits.len());
-            if !more.is_empty() && current() {
-                hits.extend(more);
-                link.send(Msg::Files(query, hits));
-            }
+        loop {
+            let request = {
+                let mut pending = FILE_REQUEST.lock().unwrap();
+                let request = pending.take();
+                if request.is_none() {
+                    FILE_WORKER.store(false, SeqCst);
+                }
+                request
+            };
+            let Some((turn, link, query)) = request else { break };
+            let current = || QUERY.load(SeqCst) == turn;
+            os::files::scan(&query, &os::files::roots(), 500, current, |update| {
+                if current() {
+                    link.send(Msg::Files(turn, query.clone(), update));
+                }
+            });
         }
     });
 }

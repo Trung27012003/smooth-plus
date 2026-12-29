@@ -183,6 +183,18 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
 pub fn sort(v: &mut [Hit]) {
     v.sort_by(|a, b| b.score.cmp(&a.score).then(a.title.len().cmp(&b.title.len())));
 }
+/// File results have their own list. Apps/commands retain their original ranking.
+pub fn indices(st: &State) -> Vec<usize> {
+    st.results.iter().enumerate().filter(|(_, h)| matches!(h.icon, IconRef::File(_)) == st.search_files).map(|(i, _)| i).collect()
+}
+pub fn page(st: &State) -> Vec<usize> {
+    indices(st).into_iter().skip(st.search_page * crate::views::start::ROWS).take(crate::views::start::ROWS).collect()
+}
+pub fn select_page(st: &mut State, page: usize) {
+    let indices = indices(st);
+    st.search_page = page.min(indices.len().saturating_sub(1) / crate::views::start::ROWS);
+    st.selected = indices.get(st.search_page * crate::views::start::ROWS).copied().unwrap_or(usize::MAX);
+}
 /// Recompute search results after the app list changed, keeping file hits that arrived earlier.
 pub fn refresh(st: &State, query: &str, previous: &[Hit]) -> Vec<Hit> {
     let mut v = results(st, query);
@@ -274,6 +286,68 @@ mod tests {
     #[test]
     fn the_web_is_always_an_option() {
         assert!(results(&state(), "zzzz").iter().any(|h| matches!(&h.act, Act::Url(u) if u.contains("zzzz"))));
+    }
+    #[test]
+    fn file_results_never_replace_or_reorder_the_instant_app_list() {
+        let mut st = state();
+        st.results = results(&st, "notep");
+        let before: Vec<_> = indices(&st).iter().map(|i| st.results[*i].title.clone()).collect();
+        st.results.extend((0..30).map(|n| file_hit(&smooth_platform::files::Hit {
+            name: format!("notepad-{n}.txt"), path: format!(r"C:\notepad-{n}.txt"), folder: false,
+        })));
+        sort(&mut st.results);
+        let after: Vec<_> = indices(&st).iter().map(|i| st.results[*i].title.clone()).collect();
+        assert_eq!(before, after);
+        assert!(matches!(st.results[page(&st)[0]].act, Act::Launch(_)));
+        st.search_files = true;
+        select_page(&mut st, 2);
+        assert_eq!(page(&st).len(), crate::views::start::ROWS);
+        assert_eq!(st.selected, page(&st)[0]);
+        assert!(page(&st).iter().all(|i| matches!(st.results[*i].icon, IconRef::File(_))));
+        select_page(&mut st, usize::MAX);
+        assert_eq!(st.search_page, 4);
+        assert_eq!(page(&st).len(), 2);
+    }
+    #[test]
+    fn an_empty_file_tab_cannot_launch_the_app_selected_in_the_other_tab() {
+        let mut st = state();
+        st.results = results(&st, "notep");
+        st.search_files = true;
+        select_page(&mut st, 0);
+        assert!(page(&st).is_empty());
+        assert!(st.results.get(st.selected).is_none());
+        st.search_files = false;
+        select_page(&mut st, 0);
+        assert!(matches!(st.results[st.selected].act, Act::Launch(_)));
+    }
+    #[test]
+    fn search_uses_visible_ime_text_without_enter_or_a_commit() {
+        let mut st = state();
+        st.drafts.entry(Field::Search).or_default().set_preedit("notep", 5);
+        assert_eq!(st.draft(Field::Search), "");
+        let request = st.search_query();
+        assert_eq!(request, "notep");
+        assert_eq!(results(&st, &request)[0].title, "Notepad");
+        // A snapshot for the visible composition must be accepted before it is committed.
+        assert_eq!(st.search_query(), request);
+        st.drafts.get_mut(&Field::Search).unwrap().commit_preedit("notep");
+        assert_eq!(st.search_query(), request);
+        st.drafts.get_mut(&Field::Search).unwrap().set_preedit("ad", 2);
+        assert_eq!(st.search_query(), "notepad");
+        assert_ne!(st.search_query(), request);
+    }
+    #[test]
+    fn search_query_tracks_vietnamese_preedit_replacement_and_cancellation() {
+        let mut st = state();
+        let mut text = smooth_core::edit::TextBox::new("  bản cũ  ");
+        text.select_all();
+        text.set_preedit("  hóa đơn  ", 8);
+        st.drafts.insert(Field::Search, text);
+        assert_eq!(st.search_query(), "hóa đơn");
+        st.drafts.get_mut(&Field::Search).unwrap().set_preedit("  hóa đơn mới  ", 12);
+        assert_eq!(st.search_query(), "hóa đơn mới");
+        st.drafts.get_mut(&Field::Search).unwrap().end_preedit();
+        assert_eq!(st.search_query(), "");
     }
     #[test]
     fn refresh_drops_uninstalled_apps_and_keeps_files() {

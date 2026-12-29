@@ -97,11 +97,12 @@ fn searching(st: &State) -> bool {
 
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     if searching(st) {
-        let list = (st.results.len().min(ROWS) as f32 * ROW).max(CARD + 3.0 * LINE);
+        let indices = crate::search::indices(st);
+        let list = (indices.len().min(ROWS) as f32 * ROW).max(CARD + 3.0 * LINE);
         // Enough for any of them, so that it stays as it is while going through the list.
-        let list = st.results.iter().take(ROWS).map(|h| CARD + h.more.len() as f32 * LINE).fold(list, f32::max);
+        let list = indices.iter().map(|i| CARD + st.results[*i].more.len() as f32 * LINE).fold(list, f32::max);
         let top = if st.bar_search { 0.0 } else { 48.0 + 12.0 };
-        return (800.0f32.min(ctx.w - 24.0), PAD + top + list + 12.0 + 20.0 + PAD);
+        return (800.0f32.min(ctx.w - 24.0), PAD + top + 58.0 + list + 12.0 + 20.0 + PAD);
     }
     let pins = pinned(st).len().div_ceil(COLS).clamp(1, 3) as f32;
     let recent = if st.cfg.search.recent { st.recent.len().min(6).div_ceil(2) as f32 } else { 0.0 };
@@ -209,6 +210,39 @@ pub fn body(ui: &mut Ui) {
 
 fn results(ui: &mut Ui, mut a: Rect) {
     let (st, c) = (ui.st, ui.c);
+    let indices = crate::search::indices(st);
+    let pages = indices.len().div_ceil(ROWS).max(1);
+    let mut nav = a.cut_top(34.0);
+    let mut paging = nav.cut_right(130.0);
+    nav.cut_right(10.0);
+    let count = st.results.iter().filter(|h| matches!(h.icon, IconRef::File(_))).count();
+    let files = format!("{} ({count})", tr("Files and folders"));
+    ui.segments(nav, &[
+        (tr("Apps and more").into(), !st.search_files, Act::SearchFiles(false)),
+        (files, st.search_files, Act::SearchFiles(true)),
+    ]);
+    let prev = paging.cut_left(30.0).center(28.0, 28.0);
+    let next = paging.cut_right(30.0).center(28.0, 28.0);
+    if st.search_page > 0 {
+        ui.icon_button(prev, g::LEFT, tr("Previous page"), Act::SearchPage(-1));
+    }
+    if st.search_page + 1 < pages {
+        ui.icon_button(next, g::RIGHT, tr("Next page"), Act::SearchPage(1));
+    }
+    ui.center(&format!("{}/{}", st.search_page + 1, pages), paging, 11.5, 400, c.dim);
+    let status = a.cut_top(24.0).inset(4.0, 0.0);
+    let progress = if !st.cfg.search.files {
+        tr("File search is switched off in Settings").into()
+    } else if st.shown_draft(Field::Search).trim().chars().count() < 2 {
+        tr("Type at least two characters to search files").into()
+    } else if st.files.limited {
+        tr("Showing the first 500 file matches; narrow your search").into()
+    } else if st.file_searching || !st.files.finished {
+        format!("{} · {} {} · {} {}", tr("Scanning file names…"), st.files.visited, tr("items checked"), st.files.skipped, tr("folders or links skipped"))
+    } else {
+        format!("{} · {} {} · {} {}", tr("File scan finished"), st.files.visited, tr("items checked"), st.files.skipped, tr("folders or links skipped"))
+    };
+    ui.text(&progress, status, 11.5, 400, c.dim);
     let mut foot = a.cut_bottom(20.0);
     for (key, what) in [("Enter", tr("Open")), ("Ctrl + Enter", tr("As administrator")), ("↑ ↓", tr("Choose")), ("Esc", tr("Close"))] {
         let w = ui.p.measure(key, 11.0, 600) + 12.0;
@@ -222,11 +256,14 @@ fn results(ui: &mut Ui, mut a: Rect) {
     a.cut_bottom(12.0);
     let mut side = a.cut_right(a.w * 0.4);
     a.cut_right(14.0);
-    if st.results.is_empty() {
-        ui.empty(a, g::SEARCH, tr("Nothing found"), &st.shown_draft(Field::Search));
+    if indices.is_empty() {
+        let title = if st.search_files && st.file_searching { tr("Searching files…") } else { tr("Nothing found") };
+        let query = st.shown_draft(Field::Search);
+        ui.empty(a, g::SEARCH, title, if st.search_files { tr("Searches names, not file contents") } else { &query });
         return;
     }
-    for (i, h) in st.results.iter().take(ROWS).enumerate() {
+    for i in crate::search::page(st) {
+        let h = &st.results[i];
         let r = a.cut_top(ROW);
         let q = r.inset(0.0, 1.5);
         if i == st.selected {

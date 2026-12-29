@@ -244,6 +244,8 @@ pub enum Act {
     Submit(Field),
     Slide(Slide),
     Result(usize),
+    SearchFiles(bool),
+    SearchPage(isize),
     Session(Session),
     Wifi(bool),
     Bluetooth(bool),
@@ -496,6 +498,11 @@ pub struct State {
     /// The source and current destination of a move in Settings. Only a drop changes the file.
     pub arranging: Option<(Island, Island)>,
     pub results: Vec<Hit>,
+    pub search_files: bool,
+    pub search_page: usize,
+    pub file_turn: u64,
+    pub file_searching: bool,
+    pub files: os::files::Update,
     /// What the list of copied things shows, and which part of them.
     pub clips: Vec<u64>,
     pub sort: Sort,
@@ -600,6 +607,11 @@ impl State {
             field: None,
             arranging: None,
             results: vec![],
+            search_files: false,
+            search_page: 0,
+            file_turn: 0,
+            file_searching: false,
+            files: Default::default(),
             clips: vec![],
             sort: Sort::All,
             selected: 0,
@@ -655,6 +667,11 @@ impl State {
     /// The text a field shows, including what an input method is still composing.
     pub fn shown_draft(&self, f: Field) -> String {
         self.drafts.get(&f).map_or(String::new(), |t| t.display_text())
+    }
+    /// One query for instant apps, delayed file scans and returned snapshots. Reading only
+    /// committed text here would leave IME users waiting for Enter before files are searched.
+    pub fn search_query(&self) -> String {
+        self.shown_draft(Field::Search).trim().to_string()
     }
     /// Which of the listed clips to begin with: the one copied last. Those kept for good stand above
     /// it. In a search the best is always the first.
