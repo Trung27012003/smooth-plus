@@ -338,8 +338,11 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 let (s, r) = button(ui, r, tr("Notifications"), &detail, Act::Toggle(clock_panel(StatusItem::Bell)), Menu::Clock);
                 s.drag = Some(status_drag(StatusItem::Bell));
                 let mut parts = vec![(r, Drawn::Glyph(if quiet { g::MOON } else { g::BELL }, 15.0, ui.c.text))];
-                if st.unread() > 0 && !quiet {
-                    parts.push((rect(r.cx() + 3.0, r.cy() - 9.0, 6.0, 6.0), Drawn::Dot(ui.c.accent)));
+                if let Some(label) = badge_label(st.unread()) {
+                    let w = (label.len() as f32 * 5.0 + 6.0).max(14.0);
+                    let badge = rect(r.right() - w + 2.0, r.y + 1.0, w, 14.0);
+                    parts.push((badge, Drawn::Dot(ui.c.bad)));
+                    parts.push((badge, Drawn::Text(label, Ui::style(8.0, 700, smooth_core::color::Color::WHITE, Align::Center))));
                 }
                 content(ui, r, parts);
             });
@@ -396,10 +399,27 @@ fn tray_time_keeps_seconds_before_the_day_period() {
     assert_eq!(time(&st), smooth_platform::util::local_time_label(86399, false).unwrap());
 }
 
+fn badge_label(count: usize) -> Option<String> {
+    match count {
+        0 => None,
+        1..=99 => Some(count.to_string()),
+        _ => Some("99+".into()),
+    }
+}
+
 #[test]
 fn clock_and_bell_open_separate_panels() {
     assert_eq!(clock_panel(StatusItem::Clock), What::Calendar);
     assert_eq!(clock_panel(StatusItem::Bell), What::Notifications);
+}
+
+#[test]
+fn notification_badge_shows_the_count_and_caps_large_values() {
+    assert_eq!(badge_label(0), None);
+    assert_eq!(badge_label(1).as_deref(), Some("1"));
+    assert_eq!(badge_label(7).as_deref(), Some("7"));
+    assert_eq!(badge_label(99).as_deref(), Some("99"));
+    assert_eq!(badge_label(100).as_deref(), Some("99+"));
 }
 
 const ROW: f32 = 52.0;

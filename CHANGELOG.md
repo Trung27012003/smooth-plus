@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.29 - Smooth Plus by Zn1ght
+
+### English
+
+- Show a red count badge on the notification bell, capped at 99+
+
+### Vietnamese
+
+- Hiện huy hiệu đỏ có số trên chuông thông báo, tối đa 99+
+
 ## 1.0.28 - Smooth Plus by Zn1ght
 
 ### English
