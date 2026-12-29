@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.8 - Smooth Plus by Zn1ght
+
+### English
+
+- Let every dock and hidden-panel icon be dragged between the status box and the hidden icons
+
+### Vietnamese
+
+- Let every dock and hidden-panel icon be dragged between the status box and the hidden icons
+
 ## 1.0.7 - Smooth Plus by Zn1ght
 
 ### English

@@ -56,7 +56,27 @@ choice!(
 choice!(Gauge { Auto, Text, Ring, Chart, Combined });
 choice!(Rate { Auto, Kilobytes, Megabits });
 choice!(DayLabel { System, Short, Weekday, Iso, None });
-choice!(StatusItem { Weather, Privacy, Keyboard, Language, Network, Volume, Battery, Clock, Bell, Desktop });
+choice!(StatusItem { Weather, Privacy, Keyboard, Language, Network, Volume, Battery, Clock, Bell, TaskManager, Desktop });
+impl StatusItem {
+    pub fn key(self) -> &'static str {
+        match self {
+            StatusItem::Weather => "weather",
+            StatusItem::Privacy => "privacy",
+            StatusItem::Keyboard => "keyboard",
+            StatusItem::Language => "language",
+            StatusItem::Network => "network",
+            StatusItem::Volume => "volume",
+            StatusItem::Battery => "battery",
+            StatusItem::Clock => "clock",
+            StatusItem::Bell => "bell",
+            StatusItem::TaskManager => "task-manager",
+            StatusItem::Desktop => "desktop",
+        }
+    }
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|item| item.key() == key)
+    }
+}
 choice!(WidgetAction { Panel, Settings, TaskManager });
 choice!(GroupMode { Legacy, App, Profile, Window });
 choice!(ClickAction { Cycle, Recent, List });
@@ -623,6 +643,8 @@ pub struct SystemTray {
     pub second_zone: bool,
     pub utc_offset: i8,
     pub buttons: Vec<StatusItem>,
+    /// Status buttons moved off the dock into the hidden-icons panel.
+    pub hidden_buttons: Vec<StatusItem>,
     pub align_right: bool,
     pub chevron: bool,
     pub columns: usize,
@@ -663,6 +685,7 @@ impl Default for SystemTray {
             second_zone: false,
             utc_offset: 0,
             buttons: StatusItem::ALL.to_vec(),
+            hidden_buttons: vec![],
             align_right: false,
             chevron: true,
             columns: 5,
@@ -985,13 +1008,29 @@ impl Config {
         tray.volume_step = tray.volume_step.clamp(1, 10);
         tray.corner = tray.corner.clamp(3, 24);
         tray.utc_offset = tray.utc_offset.clamp(-12, 14);
+        let had_task_manager = tray.buttons.contains(&StatusItem::TaskManager);
         let mut buttons = vec![];
         for &button in tray.buttons.iter().chain(StatusItem::ALL) {
             if !buttons.contains(&button) {
                 buttons.push(button);
             }
         }
+        if !had_task_manager {
+            if let (Some(task), Some(desk)) = (buttons.iter().position(|b| *b == StatusItem::TaskManager), buttons.iter().position(|b| *b == StatusItem::Desktop)) {
+                if task > desk {
+                    let task = buttons.remove(task);
+                    buttons.insert(desk, task);
+                }
+            }
+        }
         tray.buttons = buttons;
+        let mut hidden = vec![];
+        for &button in &tray.hidden_buttons {
+            if tray.buttons.contains(&button) && !hidden.contains(&button) {
+                hidden.push(button);
+            }
+        }
+        tray.hidden_buttons = hidden;
         for list in [&mut self.bar.tray_pins, &mut self.tray.order] {
             let mut seen = std::collections::HashSet::new();
             list.retain(|key| !key.is_empty() && seen.insert(key.clone()));

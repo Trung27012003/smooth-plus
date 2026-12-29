@@ -43,6 +43,7 @@ pub enum Grab {
         slot: Slot,
         place: Place,
         x: f32,
+        y: f32,
         start: f32,
         moved: bool,
     },
@@ -224,14 +225,25 @@ impl App {
                 self.slide(&s, r, thick, x);
             }
             Grab::Volume { .. } => {
-                let (win, px, start, moved) = match &self.grab {
-                    Grab::Volume { win, x, start, moved, .. } => (*win, *x, *start, *moved),
+                let (win, px, py, start, moved) = match &self.grab {
+                    Grab::Volume { win, x, y, start, moved, .. } => (*win, *x, *y, *start, *moved),
                     _ => return,
                 };
                 if win != h {
                     return;
                 }
-                let dx = x - px;
+                let (dx, dy) = (x - px, y - py);
+                // Dragging straight up moves the volume button into the hidden-icons panel; sideways still sets volume.
+                if !moved && dy < -14.0 && dy.abs() > dx.abs() {
+                    self.hide_tip();
+                    let key = crate::views::system_tray::status_drag(smooth_core::config::StatusItem::Volume);
+                    if self.panel() != Some(&What::Overflow) {
+                        self.open(What::Overflow, Some(self.screens[n].m.id), None);
+                    }
+                    self.grab = Grab::Tray { key, opened: true };
+                    self.drag_tray(n, x, y);
+                    return;
+                }
                 if !moved && dx.abs() < VOLUME_DRAG_START {
                     return;
                 }
@@ -570,7 +582,7 @@ impl App {
             (_, Button::Left) if slot == Slot::Bar(Island::Status) && matches!(spot.alt, Act::Open(What::Menu(Menu::Volume))) => {
                 self.squeeze(n, slot, true);
                 self.feel(n, slot, place, Some((x, y)));
-                Grab::Volume { win: h, slot, place, x, start: self.st.sound.volume, moved: false }
+                Grab::Volume { win: h, slot, place, x, y, start: self.st.sound.volume, moved: false }
             }
             (Act::Slide(s), Button::Left) => {
                 self.set_field(None);
@@ -851,10 +863,13 @@ impl App {
 
     fn drag_tray(&mut self, n: usize, x: f32, y: f32) {
         let Grab::Tray { key, .. } = &self.grab else { return };
-        let Some(i) = self.st.tray.iter().position(|t| t.pin_key == *key && t.available()) else { return };
-        if let Some(bitmap) = self.st.icon(&format!("tray:{i}")) {
-            for s in &mut self.screens {
-                let _ = s.hold(self.motion, &bitmap, (24.0, 24.0), self.last, 0.0);
+        if crate::views::system_tray::status_from_drag(key).is_none() {
+            if let Some(i) = self.st.tray.iter().position(|t| t.pin_key == *key && t.available()) {
+                if let Some(bitmap) = self.st.icon(&format!("tray:{i}")) {
+                    for s in &mut self.screens {
+                        let _ = s.hold(self.motion, &bitmap, (24.0, 24.0), self.last, 0.0);
+                    }
+                }
             }
         }
         self.point(n, Some((x, y)));
@@ -865,7 +880,8 @@ impl App {
         for s in &mut self.screens {
             s.let_go(self.motion, true);
         }
-        if (opened || self.st.tray_icons(self.screen(self.st.monitor).map_or(0.0, |s| s.ctx.w)).overflow.is_empty()) && self.panel() == Some(&What::Overflow) {
+        let empty = self.screen(self.st.monitor).is_none_or(|s| crate::views::tray::count(&self.st, s.ctx) == 0);
+        if (opened || empty) && self.panel() == Some(&What::Overflow) {
             self.close(true);
         }
         self.dirty |= topic::TRAY;
@@ -883,6 +899,41 @@ impl App {
             smooth_core::config::Edge::Top => (0.0..crate::layout::strip(&self.st, screen.ctx)).contains(&y),
             smooth_core::config::Edge::Bottom => (screen.ctx.h - crate::layout::strip(&self.st, screen.ctx)..screen.ctx.h).contains(&y),
         };
+        if let Some(item) = crate::views::system_tray::status_from_drag(key) {
+            let into_panel = matches!(hit, Some((Slot::Pop, _))) && self.panel() == Some(&What::Overflow);
+            let onto_bar = on_bar || matches!(hit, Some((Slot::Bar(_), _)));
+            if !into_panel && !onto_bar {
+                return;
+            }
+            let target = match hit {
+                Some((slot, Some(place))) => screen.spot(slot, place).and_then(|(s, r)| {
+                    let item = crate::views::system_tray::status_from_drag(s.drag.as_deref()?)?;
+                    Some((item, x > r.cx()))
+                }),
+                _ => None,
+            };
+            self.set(|cfg| {
+                let t = &mut cfg.tray;
+                if into_panel {
+                    t.hidden_buttons.retain(|b| *b != item);
+                    let pos = target
+                        .filter(|(other, _)| *other != item)
+                        .and_then(|(other, after)| t.hidden_buttons.iter().position(|b| *b == other).map(|i| i + usize::from(after)))
+                        .unwrap_or(t.hidden_buttons.len());
+                    t.hidden_buttons.insert(pos.min(t.hidden_buttons.len()), item);
+                } else {
+                    t.hidden_buttons.retain(|b| *b != item);
+                    if let Some((other, after)) = target.filter(|(other, _)| *other != item) {
+                        if let Some(at) = t.buttons.iter().position(|b| *b == other) {
+                            t.buttons.retain(|b| *b != item);
+                            let at = at.min(t.buttons.len());
+                            t.buttons.insert((at + usize::from(after)).min(t.buttons.len()), item);
+                        }
+                    }
+                }
+            });
+            return;
+        }
         let pinned = match hit {
             Some((Slot::Pop, _)) if self.panel() == Some(&What::Overflow) => false,
             Some((Slot::Bar(i), _)) if screen.surface(Slot::Bar(i)).is_some_and(|s| matches!(s.what, What::Island(_))) => true,

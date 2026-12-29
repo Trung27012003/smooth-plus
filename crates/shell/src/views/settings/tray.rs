@@ -56,6 +56,7 @@ pub(super) fn order(l: &mut List) {
             Battery => tr("Battery"),
             Clock => tr("Date and time"),
             Bell => tr("Notification bell"),
+            TaskManager => tr("Task Manager"),
             Desktop => tr("Show desktop"),
         };
         if let Some(mut q) = l.row(name, "", 82.0) {

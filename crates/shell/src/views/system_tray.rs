@@ -7,6 +7,101 @@ use smooth_core::date::{minutes, span};
 use smooth_core::i18n::{long_date, tr};
 use smooth_core::{rect, Rect};
 
+pub(crate) const STATUS_DRAG: &str = "status:";
+
+pub(crate) fn status_drag(item: StatusItem) -> String {
+    format!("{STATUS_DRAG}{}", item.key())
+}
+
+pub(crate) fn status_from_drag(key: &str) -> Option<StatusItem> {
+    StatusItem::from_key(key.strip_prefix(STATUS_DRAG)?)
+}
+
+/// Whether a system button has something to show on this computer right now.
+pub(super) fn status_avail(st: &State, item: StatusItem) -> bool {
+    let cfg = &st.cfg.tray;
+    match item {
+        StatusItem::Weather => st.weather.is_some(),
+        StatusItem::Privacy => cfg.privacy && [&st.in_use.microphone, &st.in_use.camera, &st.in_use.location].iter().any(|v| !v.is_empty()),
+        StatusItem::Keyboard => cfg.touch_keyboard,
+        StatusItem::Language => cfg.language && st.keyboards.selected().is_some(),
+        StatusItem::Network => cfg.network,
+        StatusItem::Volume => cfg.volume,
+        StatusItem::Battery => cfg.battery && st.battery.is_some(),
+        StatusItem::Clock => cfg.clock,
+        StatusItem::Bell => cfg.bell,
+        StatusItem::TaskManager => true,
+        StatusItem::Desktop => cfg.show_desktop,
+    }
+}
+
+pub(super) fn hidden_status(st: &State) -> Vec<StatusItem> {
+    st.cfg.tray.hidden_buttons.iter().copied().filter(|&item| status_avail(st, item)).collect()
+}
+
+/// A hidden system button shown in the hidden-icons panel, with the same click and drag as on the bar.
+pub(super) fn status_cell(ui: &mut Ui, item: StatusItem, q: Rect) {
+    let st = ui.st;
+    let quick = || Act::Toggle(What::Quick(Quick::Main));
+    let (name, detail, act, menu): (&str, String, Act, Menu) = match item {
+        StatusItem::Weather => (tr("Weather"), st.weather.as_ref().map(|w| degrees(st, w.temp)).unwrap_or_default(), Act::Toggle(What::Weather), Menu::Bar),
+        StatusItem::Privacy => (tr("Privacy indicators"), String::new(), quick(), Menu::Bar),
+        StatusItem::Keyboard => (tr("Touch keyboard"), String::new(), Act::TouchKeyboard, Menu::Bar),
+        StatusItem::Language => {
+            let label = st.keyboards.selected().map(|k| format!("{} \u{00b7} {}", k.language, k.name)).unwrap_or_default();
+            (tr("Keyboard layout"), label, Act::Toggle(What::Keyboard), Menu::Bar)
+        }
+        StatusItem::Network => {
+            let name = if st.net.name.is_empty() { tr("Not connected").to_owned() } else { st.net.name.clone() };
+            let label = if st.net.wireless { "Wi-Fi".to_owned() } else { tr("Network").to_owned() };
+            (if st.net.wireless { "Wi-Fi" } else { tr("Network") }, format!("{label} \u{00b7} {name}"), quick(), Menu::Network)
+        }
+        StatusItem::Volume => {
+            let level = if st.sound.muted { tr("Muted").to_owned() } else { percent(st.sound.volume) };
+            (tr("Volume"), level, quick(), Menu::Volume)
+        }
+        StatusItem::Battery => {
+            let label = st.battery.as_ref().map(|b| format!("{}%", b.percent)).unwrap_or_default();
+            (tr("Battery"), label, quick(), Menu::Battery)
+        }
+        StatusItem::Clock => (tr("Calendar and notifications"), String::new(), Act::Toggle(What::Calendar), Menu::Clock),
+        StatusItem::Bell => {
+            let quiet = st.quiet();
+            (tr("Notifications"), if quiet { tr("Quiet").to_owned() } else { st.unread().to_string() }, Act::Toggle(What::Calendar), Menu::Clock)
+        }
+        StatusItem::TaskManager => (tr("Task Manager"), String::new(), Act::Url("taskmgr.exe".into()), Menu::Bar),
+        StatusItem::Desktop => (tr("Show desktop"), String::new(), Act::Desktop, Menu::Bar),
+    };
+    let s = button(ui, q, name, &detail, act, menu);
+    s.drag = Some(status_drag(item));
+    let c = ui.c;
+    match item {
+        StatusItem::Weather => {
+            if let Some(w) = st.weather.as_ref() {
+                ui.center(sky_glyph(w.sky, w.day), q, 14.0, 400, c.text);
+            }
+        }
+        StatusItem::Privacy => ui.p.icon(g::SHIELD, q, 15.0, c.text),
+        StatusItem::Keyboard => ui.p.icon(g::KEYBOARD, q, 15.0, c.text),
+        StatusItem::Language => {
+            if let Some(k) = st.keyboards.selected() {
+                ui.center(&k.code, q, 10.5, 600, c.text);
+            }
+        }
+        StatusItem::Network => ui.p.icon(net_glyph(st), q, 15.0, if st.net.online { c.text } else { c.dim }),
+        StatusItem::Volume => ui.p.icon(volume_glyph(st), q, 15.0, if st.sound.muted { c.dim } else { c.text }),
+        StatusItem::Battery => {
+            if let Some(b) = st.battery.as_ref() {
+                ui.p.icon(battery_glyph(b), q, 16.0, if b.percent <= 10 && !b.plugged { c.bad } else { c.text });
+            }
+        }
+        StatusItem::Clock => ui.p.icon(g::CLOCK, q, 15.0, c.text),
+        StatusItem::Bell => ui.p.icon(if st.quiet() { g::MOON } else { g::BELL }, q, 14.0, c.text),
+        StatusItem::TaskManager => ui.p.icon(g::TASK_MANAGER, q, 15.0, c.text),
+        StatusItem::Desktop => ui.p.icon(g::HOME, q, 15.0, c.text),
+    }
+}
+
 fn button<'a>(ui: &'a mut Ui, r: Rect, name: &str, detail: &str, act: Act, menu: Menu) -> &'a mut Spot {
     let s = ui.spot(r.center(r.w, 34.0), name, 10.0, act);
     s.alt = Act::Open(What::Menu(menu));
@@ -71,7 +166,7 @@ fn clock(f: &mut Flow, st: &State, compact: bool) {
     };
     f.add(w + 14.0, |ui, r| {
         let c = ui.c;
-        button(ui, r, tr("Calendar and notifications"), &format!("{}, {time}", long_date(day)), Act::Toggle(What::Calendar), Menu::Clock);
+        button(ui, r, tr("Calendar and notifications"), &format!("{}, {time}", long_date(day)), Act::Toggle(What::Calendar), Menu::Clock).drag = Some(status_drag(StatusItem::Clock));
         let mut a = r.inset(7.0, 0.0);
         if date.is_empty() {
             ui.center(&time, a, 12.0, 600, c.text);
@@ -95,18 +190,20 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
     let quick = || Act::Toggle(What::Quick(Quick::Main));
     f.gap(6.0);
     let battery = st.battery.as_ref().filter(|_| cfg.battery);
-    let mut home = false;
     // The hidden-icons button opens the box, ahead of the status buttons (unless Arrow position is Right).
     let arrow = super::tray::arrow(st, ctx);
     if arrow && !cfg.arrow_last {
         super::tray::chevron(f, st, ctx);
     }
     for &item in &cfg.buttons {
+        if cfg.hidden_buttons.contains(&item) {
+            continue;
+        }
         if let Some(w) = st.weather.as_ref().filter(|_| item == StatusItem::Weather && !compact) {
             let temp = degrees(st, w.temp);
             let width = f.sh.measure(&temp, 13.0, 600, None).0.ceil() + 35.0;
             f.add(width, |ui, r| {
-                button(ui, r, tr("Weather"), &temp, Act::Toggle(What::Weather), Menu::Bar);
+                button(ui, r, tr("Weather"), &temp, Act::Toggle(What::Weather), Menu::Bar).drag = Some(status_drag(StatusItem::Weather));
                 let mut a = r.inset(6.0, 0.0);
                 ui.center(sky_glyph(w.sky, w.day), a.cut_left(19.0), 14.0, 400, ui.c.text);
                 ui.right(&temp, a, 13.0, 600, ui.c.text);
@@ -121,7 +218,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 if !apps.is_empty() {
                     f.add(cell, |ui, r| {
                         let names = apps.iter().map(|a| st.app_name(a)).collect::<Vec<_>>().join(", ");
-                        button(ui, r, label, &names, Act::Url(url.into()), Menu::Bar);
+                        button(ui, r, label, &names, Act::Url(url.into()), Menu::Bar).drag = Some(status_drag(StatusItem::Privacy));
                         ui.p.icon(glyph, r, 14.0, ui.c.warn);
                     });
                 }
@@ -129,7 +226,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
         }
         if item == StatusItem::Keyboard && cfg.touch_keyboard && !small {
             f.add(cell, |ui, r| {
-                button(ui, r, tr("Touch keyboard"), "", Act::TouchKeyboard, Menu::Bar);
+                button(ui, r, tr("Touch keyboard"), "", Act::TouchKeyboard, Menu::Bar).drag = Some(status_drag(StatusItem::Keyboard));
                 ui.p.icon(g::KEYBOARD, r, 16.0, ui.c.text);
             });
         }
@@ -137,6 +234,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
             f.add(if compact { 34.0 } else { 40.0 }, |ui, r| {
                 let label = format!("{} · {}", layout.language, layout.name);
                 let s = button(ui, r, tr("Keyboard layout"), &label, Act::Toggle(What::Keyboard), Menu::Bar);
+                s.drag = Some(status_drag(StatusItem::Language));
                 s.alt = Act::Url("ms-settings:regionlanguage".into());
                 let mut a = r.inset(1.0, 5.0);
                 let single = layout.region.is_empty() || layout.region == layout.code;
@@ -152,7 +250,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
             f.add(cell, |ui, r| {
                 let name = if st.net.name.is_empty() { tr("Not connected") } else { &st.net.name };
                 let label = if st.net.wireless { "Wi-Fi" } else { tr("Network") };
-                button(ui, r, label, name, quick(), Menu::Network);
+                button(ui, r, label, name, quick(), Menu::Network).drag = Some(status_drag(StatusItem::Network));
                 ui.p.icon(net_glyph(st), r, 16.0, if st.net.online { ui.c.text } else { ui.c.dim });
             });
         }
@@ -161,7 +259,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 let level = if st.sound.muted { tr("Muted").to_owned() } else { percent(st.sound.volume) };
                 let device = st.sound.devices.iter().find(|d| d.id == st.sound.device);
                 let detail = device.map_or_else(|| level.clone(), |d| format!("{} · {level}", d.name));
-                button(ui, r, tr("Volume"), &detail, quick(), Menu::Volume);
+                button(ui, r, tr("Volume"), &detail, quick(), Menu::Volume).drag = Some(status_drag(StatusItem::Volume));
                 ui.p.icon(volume_glyph(st), r, 16.0, if st.sound.muted { ui.c.dim } else { ui.c.text });
             });
         }
@@ -174,7 +272,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 if let Some(m) = b.minutes.filter(|_| !b.plugged) {
                     info += &format!(" · {} {}", span(m as i64 * 60), tr("left"));
                 }
-                button(ui, r, tr("Battery"), &info, quick(), Menu::Battery);
+                button(ui, r, tr("Battery"), &info, quick(), Menu::Battery).drag = Some(status_drag(StatusItem::Battery));
                 ui.p.icon(battery_glyph(b), r.cut_left(cell), 18.0, if b.percent <= 10 && !b.plugged { ui.c.bad } else { ui.c.text });
                 if number {
                     ui.text(&label, r, 12.0, 500, ui.c.dim);
@@ -194,15 +292,15 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
             f.add(cell, |ui, r| {
                 let quiet = st.quiet();
                 let detail = if quiet { tr("Quiet").to_owned() } else { st.unread().to_string() };
-                button(ui, r, tr("Notifications"), &detail, Act::Toggle(What::Calendar), Menu::Clock);
+                button(ui, r, tr("Notifications"), &detail, Act::Toggle(What::Calendar), Menu::Clock).drag = Some(status_drag(StatusItem::Bell));
                 ui.p.icon(if quiet { g::MOON } else { g::BELL }, r, 15.0, ui.c.text);
                 if st.unread() > 0 && !quiet {
                     ui.p.circle(r.cx() + 6.0, r.cy() - 6.0, 3.0, ui.c.accent);
                 }
             });
         }
-        if item == StatusItem::Desktop && cfg.show_desktop {
-            home = true;
+        if matches!(item, StatusItem::TaskManager | StatusItem::Desktop) {
+            continue;
         }
     }
     // Pinned tray icons share this box, then Task Manager, with a Home button at the end.
@@ -210,13 +308,15 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
     if arrow && cfg.arrow_last {
         super::tray::chevron(f, st, ctx);
     }
-    f.add(cell, |ui, r| {
-        button(ui, r, tr("Task Manager"), "", Act::Url("taskmgr.exe".into()), Menu::Bar);
-        ui.p.icon(g::TASK_MANAGER, r, 16.0, ui.c.text);
-    });
-    if home {
+    if !cfg.hidden_buttons.contains(&StatusItem::TaskManager) {
+        f.add(cell, |ui, r| {
+            button(ui, r, tr("Task Manager"), "", Act::Url("taskmgr.exe".into()), Menu::Bar).drag = Some(status_drag(StatusItem::TaskManager));
+            ui.p.icon(g::TASK_MANAGER, r, 16.0, ui.c.text);
+        });
+    }
+    if cfg.show_desktop && !cfg.hidden_buttons.contains(&StatusItem::Desktop) {
         f.add(cell + 2.0, |ui, r| {
-            button(ui, r, tr("Show desktop"), "", Act::Desktop, Menu::Bar);
+            button(ui, r, tr("Show desktop"), "", Act::Desktop, Menu::Bar).drag = Some(status_drag(StatusItem::Desktop));
             ui.p.icon(g::HOME, r, 16.0, ui.c.text);
         });
     }

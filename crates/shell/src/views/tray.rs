@@ -60,8 +60,8 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
     f.gap(5.0);
 }
 
-fn count(st: &State, ctx: Ctx) -> usize {
-    st.tray_icons(ctx.w).overflow.len() + usize::from(network_in_panel(st))
+pub(crate) fn count(st: &State, ctx: Ctx) -> usize {
+    st.tray_icons(ctx.w).overflow.len() + usize::from(network_in_panel(st)) + super::system_tray::hidden_status(st).len()
 }
 
 fn grid(st: &State, ctx: Ctx) -> (usize, f32) {
@@ -105,8 +105,9 @@ pub fn body(ui: &mut Ui) {
     let mut a = ui.p.area();
     let (columns, _) = grid(ui.st, ui.ctx);
     let overflow = ui.st.tray_icons(ui.ctx.w).overflow.clone();
+    let hidden = super::system_tray::hidden_status(ui.st);
     let net = network_in_panel(ui.st);
-    let total = overflow.len() + usize::from(net);
+    let total = overflow.len() + usize::from(net) + hidden.len();
     let mut k = 0;
     while k < total {
         let row = a.cut_top(CELL);
@@ -116,8 +117,11 @@ pub fn body(ui: &mut Ui) {
             }
             if k < overflow.len() {
                 tray_icon(ui, overflow[k], cell.center(38.0, 38.0));
-            } else if net {
+            } else if net && k == overflow.len() {
                 network_cell(ui, cell.center(38.0, 38.0));
+            } else {
+                let at = k - overflow.len() - usize::from(net);
+                super::system_tray::status_cell(ui, hidden[at], cell.center(38.0, 38.0));
             }
             k += 1;
         }
