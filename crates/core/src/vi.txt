@@ -513,6 +513,7 @@ System tray = System tray
 Taskbar settings = Taskbar của Windows
 Sound settings = Cài đặt âm thanh
 Calendar and notifications = Lịch và thông báo
+Calendar and time = Lịch và giờ
 Windows notification center = Trung tâm thông báo Windows
 Adjust date and time = Chỉnh ngày và giờ
 Hidden icons = Icon ẩn

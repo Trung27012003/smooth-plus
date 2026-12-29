@@ -23,7 +23,7 @@ use smooth_core::{rect, Rect};
 use smooth_motion::{Motion, Speed, Style};
 use smooth_platform as os;
 use smooth_platform::{audio, keys, media, net, notify, power, taskbar, tray, util, wins};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::Ordering::Relaxed;
@@ -157,6 +157,8 @@ pub struct Run {
 pub struct App {
     pub gfx: Rc<Gfx>,
     pub st: State,
+    /// Note IDs dismissed locally until Windows confirms they are gone.
+    pub(crate) dismissed_notes: HashSet<u32>,
     pub motion: Motion,
     pub run: Run,
     pub link: Link,
@@ -284,6 +286,7 @@ impl App {
         let mut a = App {
             gfx,
             st,
+            dismissed_notes: HashSet::new(),
             motion: Motion::default(),
             run,
             link,
@@ -1768,7 +1771,7 @@ impl App {
         let island = match &what {
             What::Widget(i) => *i,
             What::Overflow => Island::Status,
-            What::Calendar | What::Keyboard | What::Weather | What::Quick(_) => Island::Status,
+            What::Calendar | What::Notifications | What::Keyboard | What::Weather | What::Quick(_) => Island::Status,
             What::Start | What::Home if crate::overlay::grows_from(&self.st, &what).is_none() => Island::Apps,
             What::Windows(_) => Island::Apps,
             _ if !self.st.home_in_row() => Island::Status,
@@ -1776,7 +1779,9 @@ impl App {
         };
         let from = from.or_else(|| {
             let s = self.screen(monitor)?;
-            if !matches!(what, What::Overflow | What::Calendar | What::Keyboard) && (crate::overlay::grows_from(&self.st, &what).is_some() || crate::overlay::panel_owner(&what).is_none()) {
+            if !matches!(what, What::Overflow | What::Calendar | What::Notifications | What::Keyboard)
+                && (crate::overlay::grows_from(&self.st, &what).is_some() || crate::overlay::panel_owner(&what).is_none())
+            {
                 return s.island(island).or_else(|| s.island(Island::Pill));
             }
             // Keyboard shortcuts and deeper Quick settings pages use the same button as a click.
@@ -2123,7 +2128,7 @@ impl App {
             notify::Event::Denied => self.st.notes_denied = true,
             notify::Event::All(v, new) => {
                 self.st.notes_denied = false;
-                self.st.notes = v;
+                self.st.notes = visible_notes(v, &mut self.dismissed_notes);
                 // Pictures of people go when their messages do.
                 let notes = &self.st.notes;
                 self.st.icons.borrow_mut().retain(|k, _| k.strip_prefix(FACE).is_none_or(|p| notes.iter().any(|n| n.face.as_ref().is_some_and(|f| f.path == p))));
@@ -2654,6 +2659,14 @@ fn should_hide(mode: Hide, full: bool, reached: bool, movie_full: bool) -> bool 
         Hide::Always => true,
     }
 }
+/// Apply a notification snapshot without resurrecting IDs dismissed while an older snapshot was queued.
+fn visible_notes(mut notes: Vec<notify::Note>, dismissed: &mut HashSet<u32>) -> Vec<notify::Note> {
+    let present: HashSet<u32> = notes.iter().map(|n| n.id).collect();
+    dismissed.retain(|id| present.contains(id));
+    notes.retain(|n| !dismissed.contains(&n.id));
+    notes.sort_by_key(|n| std::cmp::Reverse(n.at));
+    notes
+}
 
 /// Start the interface and stay in it until the end.
 pub fn start(run: Run) -> Result<()> {
@@ -2704,5 +2717,16 @@ mod tests {
         assert!(should_hide(Hide::Covered, true, false, false));
         assert!(should_hide(Hide::Always, false, false, false));
         assert!(should_hide(Hide::Always, true, false, false));
+    }
+
+    #[test]
+    fn notification_snapshots_are_newest_first_and_do_not_restore_dismissed_ids() {
+        let note = |id, at| notify::Note { id, app: String::new(), aumid: String::new(), title: format!("note-{id}"), body: String::new(), at, face: None, link: None };
+        let mut dismissed = HashSet::from([1]);
+        let notes = visible_notes(vec![note(2, 20), note(1, 10), note(3, 30)], &mut dismissed);
+        assert_eq!(notes.iter().map(|n| n.id).collect::<Vec<_>>(), [3, 2]);
+        assert_eq!(dismissed, HashSet::from([1]));
+        assert!(visible_notes(vec![], &mut dismissed).is_empty());
+        assert!(dismissed.is_empty());
     }
 }

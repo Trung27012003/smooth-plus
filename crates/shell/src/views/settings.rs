@@ -659,7 +659,7 @@ fn rows(l: &mut List, p: Page) {
                 ("Win + Shift + 1…9", tr("New window of that app")),
                 ("Win + A", tr("Quick settings")),
                 ("Win + B", tr("Apps in the background")),
-                ("Win + N", tr("Calendar and notifications")),
+                ("Win + N", tr("Notifications")),
                 ("Win + Space", tr("Keyboard layout")),
                 ("Win + V", tr("What you copied")),
                 ("Win + Ctrl + V", tr("Sound")),

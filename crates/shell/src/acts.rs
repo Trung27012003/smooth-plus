@@ -254,6 +254,10 @@ impl App {
             }
             Act::NoteDismiss(id) => self.dismiss(id),
             Act::NotesClear => {
+                self.dismissed_notes.extend(self.st.notes.iter().map(|n| n.id));
+                if let Some(note) = self.st.toast.as_ref().map(|t| &t.note) {
+                    self.dismissed_notes.insert(note.id);
+                }
                 let _ = self.to.notes.send(notify::Cmd::Clear);
                 self.st.notes.clear();
                 self.st.toast = None;
@@ -582,6 +586,7 @@ impl App {
     }
     fn dismiss(&mut self, id: u32) {
         if id != 0 {
+            self.dismissed_notes.insert(id);
             let _ = self.to.notes.send(notify::Cmd::Remove(id));
             self.st.notes.retain(|n| n.id != id);
         }

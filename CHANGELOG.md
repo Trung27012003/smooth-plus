@@ -1,5 +1,19 @@
 # Changes
 
+## 1.0.28 - Smooth Plus by Zn1ght
+
+### English
+
+- Put Clear everything above notifications and consistently show the newest notification first
+- Prevent a queued Windows notification snapshot from restoring notifications just cleared or dismissed
+- Separate the panels: the bell and Win+N open notifications only; the clock opens the calendar only
+
+### Vietnamese
+
+- Đưa nút xóa toàn bộ lên trên và luôn xếp thông báo mới nhất ở đầu
+- Chặn danh sách Windows đang chờ cập nhật làm hiện lại thông báo vừa xóa hoặc vừa bỏ qua
+- Tách hai bảng: chuông và Win+N chỉ mở thông báo; đồng hồ chỉ mở lịch
+
 ## 1.0.27 - Smooth Plus by Zn1ght
 
 ### English

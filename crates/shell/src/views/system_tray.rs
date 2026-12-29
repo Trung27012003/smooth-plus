@@ -8,6 +8,14 @@ use smooth_core::date::{minutes, span};
 use smooth_core::i18n::{long_date, tr};
 use smooth_core::{rect, Rect};
 
+fn clock_panel(item: StatusItem) -> What {
+    match item {
+        StatusItem::Clock => What::Calendar,
+        StatusItem::Bell => What::Notifications,
+        _ => unreachable!("only the clock and bell open these panels"),
+    }
+}
+
 pub(crate) const STATUS_DRAG: &str = "status:";
 
 pub(crate) fn status_drag(item: StatusItem) -> String {
@@ -66,10 +74,10 @@ pub(super) fn status_cell(ui: &mut Ui, item: StatusItem, q: Rect) {
             let label = st.battery.as_ref().map(|b| format!("{}%", b.percent)).unwrap_or_default();
             (tr("Battery"), label, quick(), Menu::Battery)
         }
-        StatusItem::Clock => (tr("Calendar and notifications"), String::new(), Act::Toggle(What::Calendar), Menu::Clock),
+        StatusItem::Clock => (tr("Calendar and time"), String::new(), Act::Toggle(clock_panel(item)), Menu::Clock),
         StatusItem::Bell => {
             let quiet = st.quiet();
-            (tr("Notifications"), if quiet { tr("Quiet").to_owned() } else { st.unread().to_string() }, Act::Toggle(What::Calendar), Menu::Clock)
+            (tr("Notifications"), if quiet { tr("Quiet").to_owned() } else { st.unread().to_string() }, Act::Toggle(clock_panel(item)), Menu::Clock)
         }
         StatusItem::Screenshot => (tr("Screenshot"), String::new(), Act::Screenshot, Menu::Bar),
         StatusItem::TaskManager => (tr("Task Manager"), String::new(), Act::Url("taskmgr.exe".into()), Menu::Bar),
@@ -189,7 +197,7 @@ fn clock(f: &mut Flow, st: &State, compact: bool) {
     };
     f.add(w + 14.0, |ui, r| {
         let c = ui.c;
-        let (s, r) = button(ui, r, tr("Calendar and notifications"), &format!("{}, {time}", long_date(day)), Act::Toggle(What::Calendar), Menu::Clock);
+        let (s, r) = button(ui, r, tr("Calendar and time"), &format!("{}, {time}", long_date(day)), Act::Toggle(clock_panel(StatusItem::Clock)), Menu::Clock);
         s.drag = Some(status_drag(StatusItem::Clock));
         let mut a = r.inset(7.0, 0.0);
         let mut parts = vec![];
@@ -327,7 +335,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
             f.add(cell, |ui, r| {
                 let quiet = st.quiet();
                 let detail = if quiet { tr("Quiet").to_owned() } else { st.unread().to_string() };
-                let (s, r) = button(ui, r, tr("Notifications"), &detail, Act::Toggle(What::Calendar), Menu::Clock);
+                let (s, r) = button(ui, r, tr("Notifications"), &detail, Act::Toggle(clock_panel(StatusItem::Bell)), Menu::Clock);
                 s.drag = Some(status_drag(StatusItem::Bell));
                 let mut parts = vec![(r, Drawn::Glyph(if quiet { g::MOON } else { g::BELL }, 15.0, ui.c.text))];
                 if st.unread() > 0 && !quiet {
@@ -386,6 +394,12 @@ fn tray_time_keeps_seconds_before_the_day_period() {
     assert_eq!(time(&st), "23:59");
     st.cfg.general.clock = Clock::Auto;
     assert_eq!(time(&st), smooth_platform::util::local_time_label(86399, false).unwrap());
+}
+
+#[test]
+fn clock_and_bell_open_separate_panels() {
+    assert_eq!(clock_panel(StatusItem::Clock), What::Calendar);
+    assert_eq!(clock_panel(StatusItem::Bell), What::Notifications);
 }
 
 const ROW: f32 = 52.0;

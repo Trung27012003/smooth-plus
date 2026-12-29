@@ -4,6 +4,7 @@ pub mod calendar;
 pub mod clips;
 pub mod home;
 pub mod menu;
+pub mod notifications;
 pub mod quick;
 pub mod settings;
 pub mod start;
@@ -56,7 +57,8 @@ pub fn title(st: &State, w: &What) -> String {
     match w {
         What::Overflow => tr("Hidden icons").into(),
         What::Keyboard => tr("Keyboard layout").into(),
-        What::Calendar => tr("Calendar and notifications").into(),
+        What::Calendar => tr("Calendar and time").into(),
+        What::Notifications => tr("Notifications").into(),
         What::Home => tr("Home").into(),
         What::Start => tr("Start").into(),
         What::Code => tr("Login code").into(),
@@ -85,6 +87,7 @@ pub fn topics(w: &What) -> u32 {
         What::Overflow => TRAY | ICONS | NET,
         What::Keyboard => KEYBOARD,
         What::Calendar => CLOCK | AGENDA | LISTS | NOTES | ICONS | EDIT | VIEW | TIMER,
+        What::Notifications => NOTES | ICONS | VIEW,
         What::Island(I::Status) => CLOCK | NET | SOUND | POWER | WEATHER | PRIVACY | NOTES | TIMER | KEYBOARD | SECONDS | TRAY | ICONS | VIEW,
         What::Island(I::Tray) => TRAY | ICONS | VIEW,
         What::Island(I::Apps) | What::Widget(I::Apps) => APPS | ICONS | EDIT | STATS | LIMITS | TIMER | MEDIA,
@@ -180,6 +183,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Overflow => tray::size(st, ctx),
         What::Keyboard => system_tray::keyboard_size(st, ctx),
         What::Calendar => calendar::size(st, ctx),
+        What::Notifications => notifications::size(st, ctx),
         What::Home => home::size(st, ctx),
         What::Start => start::size(st, ctx),
         What::Code => bar::CODE_SIZE,
@@ -229,6 +233,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Overflow => tray::draw(ui),
         What::Keyboard => system_tray::keyboard(ui),
         What::Calendar => calendar::draw(ui),
+        What::Notifications => notifications::draw(ui),
         What::Home => home::draw(ui),
         What::Start => start::draw(ui),
         What::Code => bar::code(ui),
@@ -259,6 +264,7 @@ pub fn body(ui: &mut Ui, w: &What) {
         What::Overflow => tray::body(ui),
         What::Keyboard => system_tray::layouts(ui),
         What::Calendar => calendar::body(ui),
+        What::Notifications => notifications::body(ui),
         What::Home => home::body(ui),
         What::Start => start::body(ui),
         What::Clips => clips::body(ui),

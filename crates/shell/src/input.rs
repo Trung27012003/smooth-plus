@@ -1570,7 +1570,7 @@ impl App {
             Key::Clips => toggle(self, What::Clips),
             Key::Sound => toggle(self, What::Quick(Quick::Sound)),
             Key::Quick => toggle(self, What::Quick(Quick::Main)),
-            Key::Calendar => toggle(self, What::Calendar),
+            Key::Calendar => toggle(self, What::Notifications),
             Key::LayoutChanged => self.later(Tick::InputLanguage, 80),
             Key::Tray => {
                 let monitor = self.here();

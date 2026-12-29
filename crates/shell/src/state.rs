@@ -38,6 +38,7 @@ pub enum What {
     Overflow,
     Keyboard,
     Calendar,
+    Notifications,
     Widget(Island),
     Weather,
     /// The windows of one app.

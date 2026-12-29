@@ -343,6 +343,7 @@ pub(super) fn notifications(ui: &mut Ui, mut a: Rect) {
     }
     let (st, c) = (ui.st, ui.c);
     let h = row_height(Tab::Notes);
+    ui.button(a.cut_top(34.0).center(170.0, 28.0), None, tr("Clear everything"), Kind::Quiet, Act::NotesClear);
     for n in &st.notes {
         let mut r = a.cut_top(h);
         let hit = rect(r.x, r.y + 1.0, r.w, h - 2.0);
@@ -356,7 +357,6 @@ pub(super) fn notifications(ui: &mut Ui, mut a: Rect) {
         let body = if n.body.is_empty() { n.app.clone() } else { n.body.replace('\n', " ") };
         ui.p.text(&body, rect(r.x, r.y + 25.0, r.w, 32.0), smooth_compose::TextStyle { size: 12.0, weight: 400, align: Align::Left, color: c.dim, wrap: true });
     }
-    ui.button(a.cut_top(34.0).center(170.0, 28.0), None, tr("Clear everything"), Kind::Quiet, Act::NotesClear);
 }
 
 pub(super) fn calendar(ui: &mut Ui, mut a: Rect, full: bool) {

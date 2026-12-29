@@ -223,6 +223,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "carried" => What::Carried(61),
         "quick" => What::Quick(Quick::Main),
         "calendar" => What::Calendar,
+        "notifications" => What::Notifications,
         "keyboard" => What::Keyboard,
         "tray-overflow" | "tray-quick" | "tray-pins" | "tray-bar" | "tray-open" => {
             demo_tray(st, !matches!(name, "tray-open" | "tray-overflow"));

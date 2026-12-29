@@ -266,7 +266,7 @@ fn items(st: &State, sh: &Shared, mut ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
         }
         Menu::Battery => vec![i(g::POWER, tr("Power"), Act::Open(What::Quick(Quick::Power))), i(g::SETTINGS, tr("Power settings"), Act::Url("ms-settings:powersleep".into()))],
         Menu::Clock => vec![
-            i(g::CALENDAR, tr("Calendar and notifications"), Act::Open(What::Calendar)),
+            i(g::CALENDAR, tr("Calendar and time"), Act::Open(What::Calendar)),
             i(g::BELL, tr("Windows notification center"), Act::WindowsNotifications),
             i(g::CLOCK, tr("Adjust date and time"), Act::Url("ms-settings:dateandtime".into())),
             i(g::SETTINGS, tr("Notification settings"), Act::Url("ms-settings:notifications".into())),

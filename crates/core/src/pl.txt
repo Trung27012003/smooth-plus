@@ -513,6 +513,7 @@ System tray = Zasobnik systemowy
 Taskbar settings = Ustawienia paska zadań
 Sound settings = Ustawienia dźwięku
 Calendar and notifications = Kalendarz i powiadomienia
+Calendar and time = Kalendarz i godzina
 Windows notification center = Centrum powiadomień Windows
 Adjust date and time = Ustaw datę i godzinę
 Hidden icons = Ukryte ikony
