@@ -11,15 +11,16 @@
 Smooth Plus takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program
 written in Rust, drawn by the compositor that Windows itself uses. No browser engine, no background service, no account.
 
-> **Current release: 1.0.26** ([download](https://github.com/Z-n1ght/smooth-plus/releases/latest)) for Windows 11 x64.
+> **Current release: 1.0.27** ([download](https://github.com/Z-n1ght/smooth-plus/releases/latest)) for Windows 11 x64.
 > It runs natively and is careful with your taskbar. `smooth.exe --try` starts it beside the normal taskbar and changes nothing.
 
 ## Smooth Plus by Zn1ght (English first)
 
 Smooth Plus by **Zn1ght** is a community modification of [Smooth by fursonek](https://github.com/fursonek/smooth). It keeps the original project’s native Windows shell approach and extends it with additional Taskbar layout, Home, appearance, widget, tray, browser-profile, folder, preset, context-rule and MSI installation controls.
 
-### What's new in 1.0.26
+### What's new in 1.0.27
 
+- Never now keeps the bar visible over full-screen apps; full-screen playing videos may still step aside. The other auto-hide modes keep their existing behavior.
 - Start grows to 80% of the monitor height when there are many apps, showing more rows without covering the dock. Short lists stay compact, and typing keeps the existing search layout.
 - Status buttons and pinned tray icons now lift smoothly on their own animation layers, like the app icons. Their hit areas stay fixed, and reduced motion disables the lift.
 - Minimized windows keep their saved preview when Chrome or another app gives Windows only an icon. That icon no longer covers the cached picture.
@@ -48,8 +49,9 @@ Smooth Plus by **Zn1ght** is a community modification of [Smooth by fursonek](ht
 
 Smooth Plus by **Zn1ght** là bản mod cộng đồng dựa trên [Smooth của fursonek](https://github.com/fursonek/smooth). Dự án giữ hướng tiếp cận native Windows của bản gốc và mở rộng các tùy chọn Taskbar, Home, giao diện, widget, system tray, profile trình duyệt, folder icon, preset, context rule và cài đặt MSI.
 
-#### Điểm mới trong 1.0.26
+#### Điểm mới trong 1.0.27
 
+- Never giữ thanh hiển thị khi app mở toàn màn hình; video đang phát toàn màn hình vẫn có thể nhường thanh. Các chế độ tự ẩn khác giữ nguyên hành vi.
 - Menu Start cao tối đa 80% màn hình khi có nhiều app, hiện thêm nhiều hàng mà không che dock. Danh sách ngắn vẫn gọn; khi gõ, bố cục tìm kiếm không đổi.
 - Các nút trạng thái và icon ghim trên tray nhích lên mượt bằng lớp animation riêng, giống icon ứng dụng. Vùng bấm không đổi; hiệu ứng nhích lên tắt khi Windows tắt animation.
 - Cửa sổ thu nhỏ giữ ảnh xem trước đã lưu khi Chrome hoặc app khác chỉ trả về icon cho Windows. Icon không còn che mất ảnh cửa sổ.

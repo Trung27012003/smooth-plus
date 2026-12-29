@@ -202,6 +202,8 @@ pub struct App {
     // The world outside.
     /// Screens covered by something that is full screen, and those where a window reaches the bar.
     pub covered: Vec<isize>,
+    /// Screens covered by a playing video, which may still keep the edge in Never mode.
+    movie_full: Vec<isize>,
     reached: Vec<isize>,
     /// The screen where the pointer called the bar back.
     pub revealed: Option<isize>,
@@ -314,6 +316,7 @@ impl App {
             active: false,
             tray_menu: None,
             covered: vec![],
+            movie_full: vec![],
             reached: vec![],
             revealed: None,
             game: false,
@@ -1514,6 +1517,7 @@ impl App {
     pub fn look_around(&mut self) {
         let front = wins::foreground();
         let mut covered: Vec<isize> = vec![];
+        let mut movie_full: Vec<isize> = vec![];
         let mut maximized = std::collections::HashSet::new();
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
         self.reached.clear();
@@ -1527,13 +1531,18 @@ impl App {
             if self.st.cfg.context.maximized && top.is_some_and(|hwnd| unsafe { IsZoomed(util::hwnd(hwnd)).as_bool() }) {
                 maximized.insert(s.m.id);
             }
-            if [Some(front), top].into_iter().flatten().any(|h| wins::fullscreen(h) == Some(s.m.id)) {
+            let windows = [Some(front), top].into_iter().flatten();
+            if windows.clone().any(|h| wins::fullscreen(h) == Some(s.m.id)) {
                 covered.push(s.m.id);
+                if playing && windows.clone().any(|h| wins::fullscreen(h) == Some(s.m.id) && self.media_window(h)) {
+                    movie_full.push(s.m.id);
+                }
             } else if playing && [Some(front), top].into_iter().flatten().any(|h| self.media_window(h) && wins::covers(h) == Some(s.m.id)) {
                 // A movie in a player whose window fills the monitor even when its style is not that of a full-screen
                 // window. It has to be the player itself: music playing in the background must not hide the bar of
                 // whatever other app is in front.
                 covered.push(s.m.id);
+                movie_full.push(s.m.id);
             }
         }
         if self.st.pending_max != maximized {
@@ -1559,6 +1568,7 @@ impl App {
             self.dirty |= topic::CLOCK;
         }
         self.covered = covered;
+        self.movie_full = movie_full;
         if let Some(m) = self.revealed {
             // Shown by the pointer at the edge; hidden again once the pointer goes back into another
             // window, even one that sits close to the edge (a text box along the bottom, say).
@@ -1579,12 +1589,12 @@ impl App {
         for n in 0..self.screens.len() {
             let id = self.screens[n].m.id;
             let full = self.covered.contains(&id);
-            // A full-screen app keeps the edge to itself, unless it is playing a movie: then the pointer at
-            // the bottom brings the dock out, and anywhere else the bar stays completely away.
-            let keep = full && !self.edge_ok(id);
+            // Full-screen apps keep the edge to themselves while auto-hide is enabled. A movie lets the pointer
+            // bring the dock out; Never keeps the bar visible over ordinary full-screen apps.
+            let keep = full && self.st.cfg.bar.hide != Hide::Never && !self.edge_ok(id);
             self.screens[n].keep_off(&self.st, keep);
             let s = &self.screens[n];
-            let away = full || self.st.cfg.bar.hide == Hide::Always || self.reached.contains(&id);
+            let away = should_hide(self.st.cfg.bar.hide, full, self.reached.contains(&id), self.movie_full.contains(&id));
             // Only the edge itself, or the pointer already on the bar, calls it back; being merely
             // near the edge usually means pointing at another window, such as a text box.
             // It does not leave from under the pointer, except for something that is full screen.
@@ -2636,6 +2646,14 @@ fn reaches_edge(depth: i32, scale: f32) -> bool {
 fn holds_reveal(depth: Option<i32>, scale: f32, on_ours: bool, edge_ok: bool) -> bool {
     on_ours || edge_ok && depth.is_some_and(|d| reaches_edge(d, scale))
 }
+/// The selected mode governs full-screen apps; a playing video may still hide the bar in Never mode.
+fn should_hide(mode: Hide, full: bool, reached: bool, movie_full: bool) -> bool {
+    match mode {
+        Hide::Never => movie_full,
+        Hide::Covered => full || reached,
+        Hide::Always => true,
+    }
+}
 
 /// Start the interface and stay in it until the end.
 pub fn start(run: Run) -> Result<()> {
@@ -2674,5 +2692,17 @@ mod tests {
         // At 150 % the edge zone grows with the interface.
         assert!(!holds_reveal(Some(16), 1.5, false, true));
         assert!(holds_reveal(Some(12), 1.5, false, true));
+    }
+
+    #[test]
+    fn hide_mode_is_respected_even_for_full_screen_windows() {
+        assert!(!should_hide(Hide::Never, false, false, false));
+        assert!(!should_hide(Hide::Never, true, false, false));
+        assert!(should_hide(Hide::Never, true, false, true));
+        assert!(!should_hide(Hide::Covered, false, false, false));
+        assert!(should_hide(Hide::Covered, false, true, false));
+        assert!(should_hide(Hide::Covered, true, false, false));
+        assert!(should_hide(Hide::Always, false, false, false));
+        assert!(should_hide(Hide::Always, true, false, false));
     }
 }

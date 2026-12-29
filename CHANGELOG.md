@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.27 - Smooth Plus by Zn1ght
+
+### English
+
+- Respect the selected auto-hide mode for full-screen apps: Never keeps the bar visible; When in the way and Always still hide as configured. Playing full-screen videos may still step aside
+
+### Vietnamese
+
+- Tôn trọng chế độ tự ẩn với app toàn màn hình: Never giữ thanh hiển thị; When in the way và Always vẫn ẩn theo thiết lập. Video đang phát toàn màn hình vẫn có thể nhường thanh
+
 ## 1.0.26 - Smooth Plus by Zn1ght
 
 ### English
