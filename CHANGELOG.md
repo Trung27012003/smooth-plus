@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.10 - Smooth Plus by Zn1ght
+
+### English
+
+- Make the divided dark dock, hidden Home, hidden widgets and auto-hide the defaults
+
+### Vietnamese
+
+- Make the divided dark dock, hidden Home, hidden widgets and auto-hide the defaults
+
 ## 1.0.9 - Smooth Plus by Zn1ght
 
 ### English

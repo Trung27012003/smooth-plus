@@ -980,11 +980,13 @@ mod tests {
     fn floating_panels_leave_their_islands_in_place() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: smooth_core::config::Lang::En, accent: None };
         let mut st = State::new(Default::default(), look);
+        st.cfg.bar.geometry.shape = smooth_core::config::BarShape::Islands;
         st.cfg.bar.home_tile.mode = smooth_core::config::HomeMode::Hidden;
         assert!(!extends_to_edge(&st, &What::Island(Island::Pill)));
         assert!(extends_to_edge(&st, &What::Island(Island::Status)));
         st.cfg.bar.home_tile.toggle();
         assert!(extends_to_edge(&st, &What::Island(Island::Pill)));
+        st.cfg.bar.home_tile.mode = smooth_core::config::HomeMode::Greeting;
         for floating in [false, true, false] {
             st.cfg.bar.floating_panels = floating;
             for what in [What::Start, What::Home, What::Clips, What::Code, What::Shot, What::Update] {

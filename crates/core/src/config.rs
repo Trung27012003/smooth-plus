@@ -293,7 +293,7 @@ pub struct Geometry {
 impl Default for Geometry {
     fn default() -> Self {
         Self {
-            shape: BarShape::Islands,
+            shape: BarShape::Divided,
             stretch: false,
             wrap_widgets: false,
             height: 40,
@@ -485,8 +485,8 @@ pub struct HomeTile {
 impl Default for HomeTile {
     fn default() -> Self {
         Self {
-            mode: HomeMode::Greeting,
-            previous: HomeMode::Greeting,
+            mode: HomeMode::Hidden,
+            previous: HomeMode::Icon,
             idle: HomeIdle::Greeting,
             text: String::new(),
             show_name: true,
@@ -689,7 +689,7 @@ impl Default for SystemTray {
             hidden_buttons: vec![],
             align_right: false,
             chevron: true,
-            columns: 5,
+            columns: 6,
             order: vec![],
             language: true,
             touch_keyboard: false,
@@ -788,7 +788,7 @@ pub struct Ai {
 impl Default for General {
     fn default() -> Self {
         Self {
-            language: Lang::Auto,
+            language: Lang::Vi,
             name: String::new(),
             size: Size::Normal,
             replace_taskbar: true,
@@ -805,11 +805,28 @@ impl Default for General {
 }
 impl Default for Look {
     fn default() -> Self {
+        use crate::appearance::{Finish, Paint, Surfaces};
+        let surfaces = Surfaces {
+            all: Finish {
+                material: Some(Glass::Wallpaper),
+                paint: Some(Paint::Custom),
+                color: Some("#131820".into()),
+                gradient: Some(false),
+                border: Some(1),
+                border_color: Some("#FFFFFF".into()),
+                border_opacity: Some(12),
+                highlight: Some(0),
+                ..Default::default()
+            },
+            taskbar: Finish { wallpaper_fallback: Some(true), paint: Some(Paint::Custom), color: Some("#131820".into()), opacity: Some(56), ..Default::default() },
+            panels: Finish { opacity: Some(82), ..Default::default() },
+            ..Default::default()
+        };
         Self {
-            theme: Theme::Auto,
+            theme: Theme::Light,
             glass: Glass::Live,
-            surfaces: Default::default(),
-            recent: vec![],
+            surfaces,
+            recent: vec!["#131820".into(), "#112039".into(), "#101c32".into(), "#f3f6fc".into()],
             tint: 0.62,
             accent: String::new(),
             font: String::new(),
@@ -835,13 +852,13 @@ impl Default for Bar {
             grouping: Grouping::default(),
             buttons: AppButtons::default(),
             compact_widgets: false,
-            lock_order: false,
-            order: vec![Disk, Memory, Cpu, Pill, Apps, Ai, Status],
-            hidden_widgets: vec![],
+            lock_order: true,
+            order: vec![Disk, Memory, Cpu, Pill, Apps, Ai, Wallpaper, ScreenTime, Media, Status, Tray],
+            hidden_widgets: vec![Disk, Ai, Cpu, Memory, ScreenTime, Wallpaper, Media],
             all_screens: true,
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
-            hide: Hide::Never,
+            hide: Hide::Covered,
             reserve_space: true,
             icon_size: 26.0,
             magnify: true,
@@ -1161,6 +1178,7 @@ mod tests {
             size = "small"
             [bar]
             order = ["tray", "status", "pill", "apps", "disk", "network", "cpu", "memory", "ai"]
+            hidden_widgets = []
             icon_size = 24.0
             [tray]
             align_right = true

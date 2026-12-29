@@ -301,7 +301,20 @@ mod tests {
     }
     #[test]
     fn tile_reset_inherits_only_overridden_properties() {
-        let mut look = Look::default();
+        let mut look = Look {
+            theme: crate::config::Theme::Auto,
+            glass: Glass::Live,
+            surfaces: Default::default(),
+            recent: vec![],
+            tint: 0.62,
+            accent: String::new(),
+            font: String::new(),
+            style: crate::config::MotionStyle::Springy,
+            speed: crate::config::MotionSpeed::Normal,
+            panel_ms: 0,
+            marquee: true,
+            album_colour: true,
+        };
         let f = &mut look.surfaces;
         f.all.opacity = Some(79);
         f.taskbar.opacity = Some(56);
@@ -316,7 +329,9 @@ mod tests {
         assert_eq!((net.opacity, net.border, net.secondary), (Some(56), Some(3), None));
         assert_eq!(f.resolve(Scope::Start, None).opacity, Some(82));
         *f.edit(tile) = Finish::default();
-        assert_eq!(f.resolve(tile, None), f.taskbar);
+        let mut inherited = f.all.clone();
+        inherited.overlay(&f.taskbar);
+        assert_eq!(f.resolve(tile, None), inherited);
         f.taskbar.material = Some(Glass::Wallpaper);
         f.home.blur = Some(4);
         assert_eq!(look.blur_levels(true, false), BTreeSet::from([4, 9]));
