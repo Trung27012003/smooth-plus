@@ -2,7 +2,11 @@
 <h1 align="center">Smooth Plus by Zn1ght</h1>
 <p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>
 
-![Dark theme: quick settings, home panel and Start above the bar](docs/images/dark.jpg)
+![Smooth Plus 1.0.24 in Vietnamese: dark theme, lunar calendar, Quick settings, Start and the divided dock](docs/images/dark-1.0.24.webp)
+
+*Views rendered by Smooth Plus 1.0.24 with fictional data. No personal desktop, messages or account information is shown.*
+
+*Ảnh dựng từ Smooth Plus 1.0.24 bằng dữ liệu mẫu, không dùng màn hình, tin nhắn hay thông tin tài khoản cá nhân.*
 
 Smooth Plus takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program
 written in Rust, drawn by the compositor that Windows itself uses. No browser engine, no background service, no account.
@@ -112,7 +116,7 @@ closer look and draw on it. If you do nothing, it goes away by itself, and is in
 button right of the notification bell presses <kbd>Caps Lock</kbd>+<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> (Zalo's capture
 shortcut); when Zalo is not running it opens the Windows Snipping Tool instead.
 
-![The clipboard list and a screenshot in the pill](docs/images/clipboard.jpg)
+![Smooth Plus 1.0.24: Vietnamese lunar dates, sample clipboard history and a close-up of the divided dock with search and clock seconds](docs/images/calendar-dock-1.0.24.webp)
 
 **Search on the dock.** The search box right of Start is typed into directly and can be switched on or off under
 *Settings → Taskbar → Search box on the taskbar*. Suggestions appear as you type, including while the Windows Vietnamese
@@ -140,7 +144,7 @@ own menu. Scroll over the status area to change the volume or middle-click the s
 in Quick settings checks this repository's GitHub Releases (or your own HTTPS manifest with SHA-256), shows what is new and
 installs a new version with a rollback guard; the three-dot button collapses Quick settings back to the bar.
 
-![Light theme: weather, home panel and Start](docs/images/light.jpg)
+![Smooth Plus 1.0.24 in Vietnamese: light theme, lunar calendar, Quick settings, Start and the divided dock](docs/images/light-1.0.24.webp)
 
 Colours follow the wallpaper. There are dark and light themes, English, Polish and Vietnamese, keyboard control everywhere, names
 and values for screen readers, and no movement when Windows is told to show no animations.
