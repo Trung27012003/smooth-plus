@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.16 - Smooth Plus by Zn1ght
+
+### English
+
+- Switch to a window when the pointer lands on its preview, so moving across the previews switches between an app's windows
+
+### Vietnamese
+
+- Rê chuột vào ảnh xem trước của cửa sổ nào là chuyển ngay sang cửa sổ đó, di chuột qua các ảnh là chuyển qua lại giữa các cửa sổ của app
+
 ## 1.0.15 - Smooth Plus by Zn1ght
 
 ### English

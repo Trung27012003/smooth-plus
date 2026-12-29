@@ -422,6 +422,16 @@ impl App {
             return;
         }
         let was = std::mem::replace(&mut self.hover, hit);
+        let spot = hit.and_then(|(_, s, p)| self.screens[n].spot(s, p?)).map(|(s, _)| s.clone());
+        // Pointing at a window thumbnail switches to that window, so moving across the previews switches between them.
+        if let Some(hwnd) = preview_switch(self.panel(), hit, spot.as_ref().map(|s| &s.act)) {
+            if hwnd != self.st.active && wins::exists(hwnd) {
+                wins::activate(hwnd);
+                self.st.active = hwnd;
+                self.dirty |= topic::APPS;
+                self.after(Tick::Windows, 80);
+            }
+        }
         // The shared status box paints the pointed-at button lifted, so hovering between its buttons repaints it.
         let shared = |h: &Option<(isize, Slot, Option<Place>)>| matches!(h, Some((_, Slot::Bar(Island::Status | Island::Tray), _)));
         if shared(&was) || shared(&hit) {
@@ -448,7 +458,6 @@ impl App {
                 self.screens[n].magnify(at.map(|a| a.0), self.motion);
             }
         }
-        let spot = hit.and_then(|(_, s, p)| self.screens[n].spot(s, p?)).map(|(s, _)| s.clone());
         win::text_cursor(spot.as_ref().is_some_and(|s| s.role == Role::Field));
         // Pointing chooses in the switcher only after the cursor has moved.
         if let (Some(What::Switcher), Some(Act::Window(w))) = (self.panel(), spot.as_ref().map(|s| &s.act)) {
@@ -1767,6 +1776,14 @@ fn first_tray<'a>(mut spots: impl Iterator<Item = (Place, &'a Act)>) -> Option<P
     spots.find_map(|(p, a)| matches!(a, Act::Tray(_)).then_some(p))
 }
 
+/// A window preview the pointer has landed on: only the previews of an app switch windows on hover.
+fn preview_switch(panel: Option<&What>, hit: Option<(isize, Slot, Option<Place>)>, act: Option<&Act>) -> Option<isize> {
+    match (panel, hit, act) {
+        (Some(What::Windows(_)), Some((_, Slot::Pop, Some(_))), Some(Act::Window(h))) => Some(*h),
+        _ => None,
+    }
+}
+
 fn pointer_moved(origin: &mut Option<(i32, i32)>, at: (i32, i32)) -> bool {
     match *origin {
         Some(start) if (at.0 - start.0).abs().max((at.1 - start.1).abs()) <= 4 => false,
@@ -1788,6 +1805,17 @@ mod tests {
         assert_eq!(first_tray(controls.into_iter()), None);
         let icons = [(Place::Chrome(1), &Act::Tray(3)), (Place::Chrome(2), &Act::Tray(6))];
         assert_eq!(first_tray(controls.into_iter().chain(icons)), Some(Place::Chrome(1)));
+    }
+
+    #[test]
+    fn pointing_at_a_window_preview_switches_to_it() {
+        let windows = Some(What::Windows("chrome".into()));
+        let hit = Some((1, Slot::Pop, Some(Place::Chrome(0))));
+        assert_eq!(preview_switch(windows.as_ref(), hit, Some(&Act::Window(42))), Some(42));
+        // The Alt+Tab switcher and the close button do not switch on hover.
+        assert_eq!(preview_switch(Some(&What::Switcher), hit, Some(&Act::Window(42))), None);
+        assert_eq!(preview_switch(windows.as_ref(), hit, Some(&Act::CloseWindow(42))), None);
+        assert_eq!(preview_switch(windows.as_ref(), Some((1, Slot::Pop, None)), Some(&Act::Window(42))), None);
     }
 
     #[test]
