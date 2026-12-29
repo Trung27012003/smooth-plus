@@ -278,6 +278,7 @@ When in the way = Ẩn trong app
 Always = Luôn ẩn
 The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume. = Taskbar ẩn khi cửa sổ chạm vào. Ô Home vẫn hiện khi có thông báo, mã hoặc thay đổi âm lượng.
 The pill still comes out for notifications, codes and the volume. = Ô Home vẫn hiện khi có thông báo, mã hoặc thay đổi âm lượng.
+Full-screen games and videos still hide the bar. = Game và video toàn màn hình vẫn tự ẩn thanh Dock.
 Islands = Các ô trên Taskbar
 Drag islands along the bar to arrange them. = Kéo các ô trên Taskbar để sắp xếp.
 Magnify icons = Phóng to icon khi rê chuột

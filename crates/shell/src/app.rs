@@ -206,6 +206,10 @@ pub struct App {
     pub covered: Vec<isize>,
     /// Screens covered by a playing video, which may still keep the edge in Never mode.
     movie_full: Vec<isize>,
+    /// Screens covered by a full-screen game, which hides the bar even in Never mode.
+    game_full: Vec<isize>,
+    /// Whether the audio worker is watching per-app sessions for full-screen playback detection.
+    ambient_audio: bool,
     reached: Vec<isize>,
     /// The screen where the pointer called the bar back.
     pub revealed: Option<isize>,
@@ -320,6 +324,8 @@ impl App {
             tray_menu: None,
             covered: vec![],
             movie_full: vec![],
+            game_full: vec![],
+            ambient_audio: false,
             reached: vec![],
             revealed: None,
             game: false,
@@ -1038,9 +1044,13 @@ impl App {
             Msg::Sound(s) => {
                 // While a slider is being dragged it knows better.
                 let mine = matches!(&self.grab, crate::input::Grab::Slide(Slide::Volume | Slide::App(_), ..));
+                let sessions_changed = st.sound.sessions != s.sessions;
                 if !mine && st.sound != s {
                     st.sound = s;
                     self.dirty |= topic::SOUND;
+                }
+                if sessions_changed && !self.covered.is_empty() {
+                    self.after(Tick::Look, 80);
                 }
             }
             Msg::Net(n) => {
@@ -1559,8 +1569,12 @@ impl App {
         let front = wins::foreground();
         let mut covered: Vec<isize> = vec![];
         let mut movie_full: Vec<isize> = vec![];
+        let mut game_full: Vec<isize> = vec![];
         let mut maximized = std::collections::HashSet::new();
-        let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
+        let system_game = wins::game_running();
+        let cfg = &self.st.cfg;
+        let list = &self.st.wins;
+        let is_game_window = |w: &wins::Win| known_game(&w.exe, &cfg.games.exes);
         self.reached.clear();
         for s in &self.screens {
             let reaches = |w: &wins::Win| !w.minimized && wins::reaches(w.hwnd, s.m.id, s.area(&self.st));
@@ -1573,12 +1587,22 @@ impl App {
                 maximized.insert(s.m.id);
             }
             let windows = [Some(front), top].into_iter().flatten();
-            if windows.clone().any(|h| wins::fullscreen(h) == Some(s.m.id)) {
+            let window = |h: isize| list.iter().find(|w| w.hwnd == h);
+            let covers = |h: isize| wins::fullscreen(h) == Some(s.m.id) || wins::covers(h) == Some(s.m.id);
+            // Games also count over a borderless window whose style hides them from fullscreen().
+            if windows.clone().any(|h| covers(h) && window(h).is_some_and(is_game_window)) {
                 covered.push(s.m.id);
-                if playing && windows.clone().any(|h| wins::fullscreen(h) == Some(s.m.id) && self.media_window(h)) {
+                game_full.push(s.m.id);
+                continue;
+            }
+            let playing = |h: isize| playing_window(&self.st, h);
+            let full = windows.clone().find(|&h| wins::fullscreen(h) == Some(s.m.id));
+            if let Some(h) = full {
+                covered.push(s.m.id);
+                if playing(h) {
                     movie_full.push(s.m.id);
                 }
-            } else if playing && [Some(front), top].into_iter().flatten().any(|h| self.media_window(h) && wins::covers(h) == Some(s.m.id)) {
+            } else if windows.clone().any(|h| covers(h) && playing(h)) {
                 // A movie in a player whose window fills the monitor even when its style is not that of a full-screen
                 // window. It has to be the player itself: music playing in the background must not hide the bar of
                 // whatever other app is in front.
@@ -1586,15 +1610,19 @@ impl App {
                 movie_full.push(s.m.id);
             }
         }
+        if system_game && !covered.is_empty() && game_full.is_empty() {
+            game_full = covered.clone();
+        }
         if self.st.pending_max != maximized {
             self.st.pending_max = maximized;
             self.later(Tick::Maximized, 350);
         }
-        let game = self.st.cfg.games.step_aside && !covered.is_empty() && {
-            let exe = self.st.wins.iter().find(|w| w.hwnd == front).map(|w| w.exe.to_lowercase()).unwrap_or_default();
-            let known = exe.contains("\\steamapps\\common\\") || self.st.cfg.games.exes.iter().any(|e| exe.ends_with(&e.to_lowercase())) || wins::listed_game(&exe);
-            wins::fullscreen(front).is_some() && known || wins::game_running()
-        };
+        let ambient = !covered.is_empty();
+        if ambient != self.ambient_audio {
+            self.ambient_audio = ambient;
+            let _ = self.to.audio.send(audio::Cmd::Ambient(ambient));
+        }
+        let game = self.st.cfg.games.step_aside && !game_full.is_empty();
         if game != self.game {
             self.game = game;
             if game {
@@ -1610,6 +1638,7 @@ impl App {
         }
         self.covered = covered;
         self.movie_full = movie_full;
+        self.game_full = game_full;
         if let Some(m) = self.revealed {
             // Shown by the pointer at the edge; hidden again once the pointer goes back into another
             // window, even one that sits close to the edge (a text box along the bottom, say).
@@ -1631,11 +1660,12 @@ impl App {
             let id = self.screens[n].m.id;
             let full = self.covered.contains(&id);
             // Full-screen apps keep the edge to themselves while auto-hide is enabled. A movie lets the pointer
-            // bring the dock out; Never keeps the bar visible over ordinary full-screen apps.
-            let keep = full && self.st.cfg.bar.hide != Hide::Never && !self.edge_ok(id);
+            // bring the dock out; Never keeps the bar visible over ordinary full-screen apps, but games still
+            // keep the edge and hide the bar like the other modes.
+            let keep = full && (self.st.cfg.bar.hide != Hide::Never || self.game_full.contains(&id)) && !self.edge_ok(id);
             self.screens[n].keep_off(&self.st, keep);
             let s = &self.screens[n];
-            let away = should_hide(self.st.cfg.bar.hide, full, self.reached.contains(&id), self.movie_full.contains(&id));
+            let away = should_hide(self.st.cfg.bar.hide, full, self.reached.contains(&id), self.movie_full.contains(&id), self.game_full.contains(&id));
             // Only the edge itself, or the pointer already on the bar, calls it back; being merely
             // near the edge usually means pointing at another window, such as a text box.
             // It does not leave from under the pointer, except for something that is full screen.
@@ -1706,7 +1736,7 @@ impl App {
     /// edge to itself, and so does any other full-screen app; only a movie playing there gives the edge
     /// back to the pointer, to bring the dock out.
     pub fn edge_ok(&self, monitor: isize) -> bool {
-        if self.game {
+        if self.game || self.game_full.contains(&monitor) {
             return false;
         }
         if !self.covered.contains(&monitor) {
@@ -1717,29 +1747,7 @@ impl App {
         let fills = |h: isize| wins::fullscreen(h) == Some(monitor) || wins::covers(h) == Some(monitor);
         // The window in front on that screen decides: something full screen above the movie keeps the edge.
         let deciding = top.filter(|h| fills(*h)).or_else(|| fills(front).then_some(front));
-        deciding.is_some_and(|h| self.media_window(h))
-    }
-    /// Is the window the app that is playing something right now?
-    fn media_window(&self, h: isize) -> bool {
-        let Some(track) = self.st.track.as_ref() else { return false };
-        let app = track.app.trim();
-        if app.is_empty() {
-            return false;
-        }
-        let same = |s: &str| !s.is_empty() && app.eq_ignore_ascii_case(s);
-        let Some(w) = self.st.wins.iter().find(|w| w.hwnd == h) else { return false };
-        let exe = w.exe.rsplit('\\').next().unwrap_or("");
-        if same(&w.aumid) || same(&w.exe) || same(exe) {
-            return true;
-        }
-        let task = self.st.owner.get(&h).map(String::as_str).unwrap_or("");
-        if same(task) || same(&self.st.app_name(task)) {
-            return true;
-        }
-        self.st.apps.iter().find(|a| a.id == task).is_some_and(|a| {
-            let file = a.target.rsplit('\\').next().unwrap_or("");
-            same(&a.target) || same(file)
-        })
+        deciding.is_some_and(|h| playing_window(&self.st, h))
     }
     fn power(&mut self) {
         let b = power::battery();
@@ -2713,10 +2721,49 @@ fn reaches_edge(depth: i32, scale: f32) -> bool {
 fn holds_reveal(depth: Option<i32>, scale: f32, on_ours: bool, edge_ok: bool) -> bool {
     on_ours || edge_ok && depth.is_some_and(|d| reaches_edge(d, scale))
 }
-/// The selected mode governs full-screen apps; a playing video may still hide the bar in Never mode.
-fn should_hide(mode: Hide, full: bool, reached: bool, movie_full: bool) -> bool {
+/// File stem without the `.exe` suffix, so a media app id like `Chrome` matches `chrome.exe`.
+fn exe_stem(path: &str) -> &str {
+    std::path::Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or("")
+}
+/// Is the window the app that is playing something right now?
+fn media_window(st: &State, h: isize) -> bool {
+    let Some(track) = st.track.as_ref() else { return false };
+    let app = track.app.trim();
+    if app.is_empty() {
+        return false;
+    }
+    let same = |s: &str| !s.is_empty() && app.eq_ignore_ascii_case(s);
+    let Some(w) = st.wins.iter().find(|w| w.hwnd == h) else { return false };
+    let exe = w.exe.rsplit('\\').next().unwrap_or("");
+    if same(&w.aumid) || same(&w.exe) || same(exe) || same(exe_stem(&w.exe)) {
+        return true;
+    }
+    let task = st.owner.get(&h).map(String::as_str).unwrap_or("");
+    if same(task) || same(&st.app_name(task)) {
+        return true;
+    }
+    st.apps.iter().find(|a| a.id == task).is_some_and(|a| {
+        let file = a.target.rsplit('\\').next().unwrap_or("");
+        same(&a.target) || same(file) || same(exe_stem(&a.target))
+    })
+}
+/// Some players keep Windows' media session on an older paused tab while the full-screen video is audible.
+fn audible_window(st: &State, h: isize) -> bool {
+    st.wins.iter().find(|w| w.hwnd == h).is_some_and(|w| !w.exe.is_empty() && st.sound.sessions.iter().any(|s| s.playing && s.exe.eq_ignore_ascii_case(&w.exe)))
+}
+fn playing_window(st: &State, h: isize) -> bool {
+    (st.track.as_ref().is_some_and(|t| t.playing) && media_window(st, h)) || audible_window(st, h)
+}
+/// Steam games, games the user listed, and games Windows has already recorded for Game Bar.
+fn known_game(exe: &str, configured: &[String]) -> bool {
+    let exe = exe.to_lowercase();
+    !exe.is_empty() && (exe.contains("\\steamapps\\common\\") || configured.iter().any(|e| exe.ends_with(&e.to_lowercase())) || wins::listed_game(&exe))
+}
+/// The selected mode governs full-screen apps; a playing video or full-screen game still hides the
+/// bar in Never mode, while ordinary full-screen apps keep the bar visible.
+fn should_hide(mode: Hide, full: bool, reached: bool, movie_full: bool, game_full: bool) -> bool {
     match mode {
-        Hide::Never => movie_full,
+        Hide::Never => movie_full || game_full,
         Hide::Covered => full || reached,
         Hide::Always => true,
     }
@@ -2771,14 +2818,24 @@ mod tests {
 
     #[test]
     fn hide_mode_is_respected_even_for_full_screen_windows() {
-        assert!(!should_hide(Hide::Never, false, false, false));
-        assert!(!should_hide(Hide::Never, true, false, false));
-        assert!(should_hide(Hide::Never, true, false, true));
-        assert!(!should_hide(Hide::Covered, false, false, false));
-        assert!(should_hide(Hide::Covered, false, true, false));
-        assert!(should_hide(Hide::Covered, true, false, false));
-        assert!(should_hide(Hide::Always, false, false, false));
-        assert!(should_hide(Hide::Always, true, false, false));
+        assert!(!should_hide(Hide::Never, false, false, false, false));
+        assert!(!should_hide(Hide::Never, true, false, false, false));
+        assert!(should_hide(Hide::Never, true, false, true, false));
+        assert!(should_hide(Hide::Never, true, false, false, true));
+        assert!(!should_hide(Hide::Covered, false, false, false, false));
+        assert!(should_hide(Hide::Covered, false, true, false, false));
+        assert!(should_hide(Hide::Covered, true, false, false, false));
+        assert!(should_hide(Hide::Always, false, false, false, false));
+        assert!(should_hide(Hide::Always, true, false, false, false));
+    }
+
+    #[test]
+    fn known_games_cover_steam_and_configured_executables() {
+        assert!(known_game(r"c:\program files (x86)\steam\steamapps\common\PUBG\TslGame.exe", &[]));
+        assert!(known_game(r"c:\games\mygame\game.exe", &["game.exe".into()]));
+        assert!(!known_game("", &[]));
+        assert!(!known_game(r"c:\windows\explorer.exe", &[]));
+        assert_eq!(exe_stem(r"c:\program files\google\chrome\chrome.exe"), "chrome");
     }
 
     #[test]

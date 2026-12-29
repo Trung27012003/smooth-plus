@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.43 - Smooth Plus by Zn1ght
+
+### English
+
+- Hide the Dock over a full-screen game or full-screen video even while Dock visibility is set to Always show. Games also cover borderless full-screen windows, and videos are recognized from the player's active audio when Windows' media session is stuck on an older tab. Ordinary full-screen apps still keep the Dock visible in Always show mode.
+
+### Vietnamese
+
+- Tự ẩn Dock khi chơi game hoặc xem video toàn màn hình kể cả khi đang chọn chế độ Luôn hiện. Game nhận diện cả cửa sổ full-screen không viền; video nhận diện thêm qua âm thanh đang phát khi phiên media của Windows bị kẹt ở tab cũ. Ứng dụng toàn màn hình thông thường vẫn hiện Dock ở chế độ Luôn hiện.
+
 ## 1.0.41 - Smooth Plus by Zn1ght
 
 ### English
