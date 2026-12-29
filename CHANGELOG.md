@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.53 - Smooth Plus by Zn1ght
+
+### English
+
+- New installs keep the Dock always visible by default; the auto-hide "When in the way" mode is still available in Settings.
+
+### Vietnamese
+
+- Cài đặt mới mặc định luôn hiện thanh Dock; chế độ tự ẩn "Ẩn trong app" vẫn có thể bật lại trong Cài đặt.
+
 ## 1.0.52 - Smooth Plus by Zn1ght
 
 ### English

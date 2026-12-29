@@ -908,7 +908,7 @@ impl Default for Bar {
             all_screens: true,
             apps_on: AppsOn::Everywhere,
             floating_panels: false,
-            hide: Hide::Covered,
+            hide: Hide::Never,
             reserve_space: true,
             icon_size: 26.0,
             magnify: true,
@@ -1209,6 +1209,11 @@ mod tests {
         assert_eq!(cfg.bar.widgets.cpu, Gauge::Chart);
         assert_eq!(cfg.bar.widgets.average, 1);
         assert_eq!(cfg.look.surfaces.taskbar.opacity, Some(56));
+    }
+
+    #[test]
+    fn a_new_install_keeps_the_dock_visible() {
+        assert_eq!(Config::default().bar.hide, Hide::Never);
     }
 
     #[test]
