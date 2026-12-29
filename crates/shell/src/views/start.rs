@@ -217,10 +217,7 @@ fn results(ui: &mut Ui, mut a: Rect) {
     nav.cut_right(10.0);
     let count = st.results.iter().filter(|h| matches!(h.icon, IconRef::File(_))).count();
     let files = format!("{} ({count})", tr("Files and folders"));
-    ui.segments(nav, &[
-        (tr("Apps and more").into(), !st.search_files, Act::SearchFiles(false)),
-        (files, st.search_files, Act::SearchFiles(true)),
-    ]);
+    ui.segments(nav, &[(tr("Apps and more").into(), !st.search_files, Act::SearchFiles(false)), (files, st.search_files, Act::SearchFiles(true))]);
     let prev = paging.cut_left(30.0).center(28.0, 28.0);
     let next = paging.cut_right(30.0).center(28.0, 28.0);
     if st.search_page > 0 {

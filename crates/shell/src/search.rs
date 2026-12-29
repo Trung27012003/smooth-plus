@@ -292,9 +292,7 @@ mod tests {
         let mut st = state();
         st.results = results(&st, "notep");
         let before: Vec<_> = indices(&st).iter().map(|i| st.results[*i].title.clone()).collect();
-        st.results.extend((0..30).map(|n| file_hit(&smooth_platform::files::Hit {
-            name: format!("notepad-{n}.txt"), path: format!(r"C:\notepad-{n}.txt"), folder: false,
-        })));
+        st.results.extend((0..30).map(|n| file_hit(&smooth_platform::files::Hit { name: format!("notepad-{n}.txt"), path: format!(r"C:\notepad-{n}.txt"), folder: false })));
         sort(&mut st.results);
         let after: Vec<_> = indices(&st).iter().map(|i| st.results[*i].title.clone()).collect();
         assert_eq!(before, after);

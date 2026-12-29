@@ -105,10 +105,15 @@ fn main() {
             "files" => {
                 for q in ["smooth", "zdj", "pdf"] {
                     let t = Instant::now();
-                    files::scan(q, &files::roots(), 8, || t.elapsed().as_secs() < 10, |u| {
-                        println!("{q}: {} results, {} checked, {} skipped, finished={}, limited={}, elapsed={:?}",
-                            u.hits.len(), u.visited, u.skipped, u.finished, u.limited, t.elapsed());
-                    });
+                    files::scan(
+                        q,
+                        &files::roots(),
+                        8,
+                        || t.elapsed().as_secs() < 10,
+                        |u| {
+                            println!("{q}: {} results, {} checked, {} skipped, finished={}, limited={}, elapsed={:?}", u.hits.len(), u.visited, u.skipped, u.finished, u.limited, t.elapsed());
+                        },
+                    );
                 }
             }
             "tidy" => util::give_back(),
