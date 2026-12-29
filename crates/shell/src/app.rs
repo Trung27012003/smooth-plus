@@ -1511,11 +1511,13 @@ impl App {
         }
         self.covered = covered;
         if let Some(m) = self.revealed {
-            // Shown by the pointer at the edge; hidden again once the pointer is elsewhere.
-            // Over a full-screen movie the bar comes out like a dock, so the edge counts as near there too.
-            let near = self.edge_ok(m) && self.screens.iter().any(|s| s.m.id == m && self.near(s));
+            // Shown by the pointer at the edge; hidden again once the pointer goes back into another
+            // window, even one that sits close to the edge (a text box along the bottom, say).
+            // Over a full-screen movie the bar comes out like a dock, so the edge counts there too.
+            let edge = self.edge_ok(m);
+            let hold = self.screens.iter().any(|s| s.m.id == m && holds_reveal(self.depth(s), s.scale, self.on_ours(s), edge));
             let busy = self.shown.panel.is_some() || self.shown.menu.is_some() || !matches!(self.grab, crate::input::Grab::None) || self.in_tray_menu();
-            if !near && !busy {
+            if !hold && !busy {
                 self.revealed = None;
             } else {
                 self.after(Tick::Look, 400);
@@ -1534,8 +1536,10 @@ impl App {
             self.screens[n].keep_off(&self.st, keep);
             let s = &self.screens[n];
             let away = full || self.st.cfg.bar.hide == Hide::Always || self.reached.contains(&id);
+            // Only the edge itself, or the pointer already on the bar, calls it back; being merely
+            // near the edge usually means pointing at another window, such as a text box.
             // It does not leave from under the pointer, except for something that is full screen.
-            if away && !full && s.side == Side::Here && self.revealed.is_none() && self.near(s) {
+            if away && !full && self.revealed.is_none() && (s.side == Side::Here && self.on_ours(s) || self.at_edge(s)) {
                 self.revealed = Some(id);
                 self.after(Tick::Look, 400);
             }
@@ -1592,7 +1596,11 @@ impl App {
         (util::monitor_at(x, y) == s.m.id).then(|| s.point(x - s.m.x, 0).0)
     }
     pub fn at_edge(&self, s: &Overlay) -> bool {
-        self.depth(s).is_some_and(|d| (d as f32) <= (9.0 * s.scale).max(6.0))
+        self.depth(s).is_some_and(|d| reaches_edge(d, s.scale))
+    }
+    /// Is the pointer on our own bar, panel or calling strip (not on another program's window)?
+    fn on_ours(&self, s: &Overlay) -> bool {
+        self.pointer.is_some_and(|(w, _, _)| w == s.input) || self.hover.as_ref().is_some_and(|(w, _, _)| *w == s.input)
     }
     /// Whether the pointer may call the bar out at the edge of this monitor. A full-screen game keeps the
     /// edge to itself, and so does any other full-screen app; only a movie playing there gives the edge
@@ -1633,10 +1641,6 @@ impl App {
             same(&a.target) || same(file)
         })
     }
-    fn near(&self, s: &Overlay) -> bool {
-        self.depth(s).is_some_and(|d| (d as f32) < (crate::layout::strip(&self.st, s.ctx) + 18.0).max(80.0) * s.scale)
-    }
-
     fn power(&mut self) {
         let b = power::battery();
         if b != self.st.battery {
@@ -2483,6 +2487,16 @@ impl App {
     }
 }
 
+/// How close to the edge the pointer must get to call an auto-hidden bar out.
+fn reaches_edge(depth: i32, scale: f32) -> bool {
+    (depth as f32) <= (9.0 * scale).max(6.0)
+}
+/// Whether the pointer still holds a bar the edge called out: it is on our own bar, or at the very
+/// edge. Further in it belongs to whatever window is there, even one close to the bottom edge.
+fn holds_reveal(depth: Option<i32>, scale: f32, on_ours: bool, edge_ok: bool) -> bool {
+    on_ours || edge_ok && depth.is_some_and(|d| reaches_edge(d, scale))
+}
+
 /// Start the interface and stay in it until the end.
 pub fn start(run: Run) -> Result<()> {
     unsafe { RoInitialize(RO_INIT_SINGLETHREADED)? };
@@ -2493,4 +2507,22 @@ pub fn start(run: Run) -> Result<()> {
     unsafe { windows::Win32::System::Ole::OleInitialize(None)? };
     App::new(run)?.main_loop();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_pointer_in_a_window_near_the_edge_does_not_hold_the_bar() {
+        // A text box along the bottom of another window sits some 30 px above the edge at 100 %: not the edge.
+        assert!(!holds_reveal(Some(30), 1.0, false, true));
+        // Touching the edge calls the bar out and keeps it there, as does the pointer on our bar itself.
+        assert!(holds_reveal(Some(5), 1.0, false, true));
+        assert!(holds_reveal(Some(30), 1.0, true, true));
+        // A full-screen app keeps the edge, so being there does not hold the bar.
+        assert!(!holds_reveal(Some(5), 1.0, false, false));
+        // At 150 % the edge zone grows with the interface.
+        assert!(!holds_reveal(Some(16), 1.5, false, true));
+        assert!(holds_reveal(Some(12), 1.5, false, true));
+    }
 }
