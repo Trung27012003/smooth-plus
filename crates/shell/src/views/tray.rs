@@ -24,11 +24,13 @@ pub(super) fn chevron(f: &mut Flow, st: &State, ctx: Ctx) {
     let icons = st.tray_icons(ctx.w);
     let draw = |ui: &mut Ui, r: smooth_core::Rect| {
         let title = tr("Hidden icons");
+        let index = ui.out.spots.len();
+        let at = ui.lifted(index, r.center(18.0, 18.0));
         let s = ui.spot(r.center(32.0, 32.0), title, 12.0, Act::Toggle(What::Overflow));
         s.tip = Some(title.into());
         s.detail = icons.overflow.len().to_string();
         s.alt = Act::Open(What::Settings(Page::SystemTray));
-        ui.out.sprites.push(Sprite { key: "overflow".into(), r: r.center(18.0, 18.0), draw: Drawn::Chevron(st.edge(ctx.monitor) == Edge::Bottom), magnify: false });
+        ui.out.sprites.push(Sprite { key: "overflow".into(), r: at, draw: Drawn::Chevron(st.edge(ctx.monitor) == Edge::Bottom), magnify: false });
     };
     f.add(32.0, draw);
 }
@@ -38,7 +40,7 @@ pub(super) fn pins(f: &mut Flow, st: &State, ctx: Ctx) {
     let icons = st.tray_icons(ctx.w);
     let cell = st.cfg.tray.cell();
     for i in icons.visible {
-        f.add(cell, |ui, r| tray_icon(ui, i, r.center(cell, 32.0)));
+        f.add(cell, |ui, r| super::quick::bar_tray_icon(ui, i, r.center(cell, 32.0)));
     }
 }
 

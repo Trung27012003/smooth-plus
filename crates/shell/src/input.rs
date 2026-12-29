@@ -422,6 +422,11 @@ impl App {
             return;
         }
         let was = std::mem::replace(&mut self.hover, hit);
+        // The shared status box paints the pointed-at button lifted, so hovering between its buttons repaints it.
+        let shared = |h: &Option<(isize, Slot, Option<Place>)>| matches!(h, Some((_, Slot::Bar(Island::Status | Island::Tray), _)));
+        if shared(&was) || shared(&hit) {
+            self.dirty |= topic::VIEW;
+        }
         // Another surface than before: that one loses its highlight.
         if let Some((w, slot, _)) = was.filter(|w| hit.is_none_or(|h| (h.0, h.1) != (w.0, w.1))) {
             if let Some(k) = self.index(w) {

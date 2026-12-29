@@ -187,6 +187,8 @@ pub struct Ui<'a, 'p> {
     pub c: Palette,
     pub out: Out,
     pub ctx: Ctx,
+    /// The chrome place the pointer is on while this page is painted.
+    pub hovered: Option<usize>,
 }
 
 /// What depends on the screen the view is on.
@@ -218,7 +220,15 @@ pub enum Kind {
 
 impl<'a, 'p> Ui<'a, 'p> {
     pub fn new(p: &'a mut Painter<'p>, st: &'a State, ctx: Ctx) -> Self {
-        Ui { p, st, c: st.pal, out: Out::default(), ctx }
+        Ui { p, st, c: st.pal, out: Out::default(), ctx, hovered: None }
+    }
+    /// A button pointed at inside a shared box rides up a little; its hit area stays where it was.
+    pub fn lifted(&self, index: usize, r: Rect) -> Rect {
+        if self.hovered != Some(index) {
+            return r;
+        }
+        let dy = if self.st.edge(self.ctx.monitor) == smooth_core::config::Edge::Bottom { -3.0 } else { 3.0 };
+        rect(r.x, r.y + dy, r.w, r.h)
     }
     pub fn style(size: f32, weight: u16, color: Color, align: Align) -> TextStyle {
         TextStyle { size, weight, align, color, wrap: false }

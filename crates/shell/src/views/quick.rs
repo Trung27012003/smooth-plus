@@ -38,14 +38,23 @@ pub(super) fn toggle_pin(key: String) -> Act {
 }
 
 pub(super) fn tray_icon(ui: &mut Ui, i: usize, q: Rect) {
+    tray_icon_in(ui, i, q, false);
+}
+/// A pinned tray icon in the shared status box nudges up on its own while pointed at.
+pub(super) fn bar_tray_icon(ui: &mut Ui, i: usize, q: Rect) {
+    tray_icon_in(ui, i, q, true);
+}
+fn tray_icon_in(ui: &mut Ui, i: usize, q: Rect, lift: bool) {
     let tip = tray_label(ui.st, i);
     let key = ui.st.tray[i].pin_key.clone();
+    let index = ui.out.spots.len();
+    let draw = if lift { ui.lifted(index, q) } else { q };
     let s = ui.spot(q, &tip, 11.0, Act::Tray(i));
     s.drag = Some(key);
     s.alt = Act::TrayMenu(i);
     s.tip = Some(tip);
     let size = (ui.st.cfg.tray.icon_size as f32).min(q.w - 2.0).min(q.h - 2.0);
-    ui.picture(&IconRef::File(format!("tray:{i}")), q.center(size, size));
+    ui.picture(&IconRef::File(format!("tray:{i}")), draw.center(size, size));
 }
 fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
     st.screens.iter().find(|s| s.monitor == ctx.monitor)

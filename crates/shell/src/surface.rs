@@ -241,6 +241,8 @@ pub struct Page {
     /// On their way out: from where to take them, and when.
     gone: Vec<(ContainerVisual, Visual, Instant)>,
     turned: bool,
+    /// The chrome place the pointer is on, so shared boxes can nudge one button at a time.
+    hovered: Option<Place>,
     /// Follows the pointer, so it is not told where to be.
     pub held: Option<String>,
     pub out: Out,
@@ -269,6 +271,7 @@ impl Page {
             sprites: HashMap::new(),
             gone: vec![],
             turned: false,
+            hovered: None,
             held: None,
             out: Out::default(),
         })
@@ -303,8 +306,13 @@ impl Page {
             }
         }
         let mut out = Out::default();
+        let hovered = self.hovered.and_then(|p| match p {
+            Place::Chrome(i) => Some(i),
+            Place::Body(_) => None,
+        });
         self.chrome.paint(at.w, at.h, k, |p| {
             let mut ui = Ui::new(p, cx.st, cx.ctx);
+            ui.hovered = hovered;
             views::draw(&mut ui, w);
             out = ui.out;
         })?;
@@ -666,6 +674,7 @@ impl Page {
 
     pub fn hover(&mut self, cx: &Cx, p: Option<Place>) -> Result<()> {
         let k = cx.scale;
+        self.hovered = p.filter(|p| matches!(p, Place::Chrome(_)));
         let glow = p.and_then(|p| self.spot(p).and_then(|s| Some((p, s.r, s.glow?))));
         let (time, spring) = (cx.motion.content_in().mul_f32(0.6), cx.motion.feedback());
         // Within a list the highlight slides, across the page it does not.

@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.14 - Smooth Plus by Zn1ght
+
+### English
+
+- Nudge only the pointed-at button in the status box instead of lifting the whole cluster
+
+### Vietnamese
+
+- Chỉ nâng icon đang trỏ trong cụm trạng thái thay vì nâng cả cụm
+
 ## 1.0.13 - Smooth Plus by Zn1ght
 
 ### English

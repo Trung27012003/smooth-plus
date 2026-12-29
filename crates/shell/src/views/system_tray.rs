@@ -74,7 +74,7 @@ pub(super) fn status_cell(ui: &mut Ui, item: StatusItem, q: Rect) {
         StatusItem::TaskManager => (tr("Task Manager"), String::new(), Act::Url("taskmgr.exe".into()), Menu::Bar),
         StatusItem::Desktop => (tr("Show desktop"), String::new(), Act::Desktop, Menu::Bar),
     };
-    let s = button(ui, q, name, &detail, act, menu);
+    let (s, q) = button(ui, q, name, &detail, act, menu);
     s.drag = Some(status_drag(item));
     let c = ui.c;
     match item {
@@ -105,12 +105,15 @@ pub(super) fn status_cell(ui: &mut Ui, item: StatusItem, q: Rect) {
     }
 }
 
-fn button<'a>(ui: &'a mut Ui, r: Rect, name: &str, detail: &str, act: Act, menu: Menu) -> &'a mut Spot {
+/// Makes a button of the status box and says where its content is drawn: a pointed-at one rides up.
+fn button<'a>(ui: &'a mut Ui, r: Rect, name: &str, detail: &str, act: Act, menu: Menu) -> (&'a mut Spot, Rect) {
+    let index = ui.out.spots.len();
+    let lifted = ui.lifted(index, r);
     let s = ui.spot(r.center(r.w, 34.0), name, 10.0, act);
     s.alt = Act::Open(What::Menu(menu));
     s.detail = detail.into();
     s.tip = Some(if detail.is_empty() { name.to_owned() } else { format!("{name} · {detail}") });
-    s
+    (s, lifted)
 }
 
 fn time(st: &State) -> String {
@@ -169,7 +172,8 @@ fn clock(f: &mut Flow, st: &State, compact: bool) {
     };
     f.add(w + 14.0, |ui, r| {
         let c = ui.c;
-        button(ui, r, tr("Calendar and notifications"), &format!("{}, {time}", long_date(day)), Act::Toggle(What::Calendar), Menu::Clock).drag = Some(status_drag(StatusItem::Clock));
+        let (s, r) = button(ui, r, tr("Calendar and notifications"), &format!("{}, {time}", long_date(day)), Act::Toggle(What::Calendar), Menu::Clock);
+        s.drag = Some(status_drag(StatusItem::Clock));
         let mut a = r.inset(7.0, 0.0);
         if date.is_empty() {
             ui.center(&time, a, 12.0, 600, c.text);
@@ -206,7 +210,8 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
             let temp = degrees(st, w.temp);
             let width = f.sh.measure(&temp, 13.0, 600, None).0.ceil() + 35.0;
             f.add(width, |ui, r| {
-                button(ui, r, tr("Weather"), &temp, Act::Toggle(What::Weather), Menu::Bar).drag = Some(status_drag(StatusItem::Weather));
+                let (s, r) = button(ui, r, tr("Weather"), &temp, Act::Toggle(What::Weather), Menu::Bar);
+                s.drag = Some(status_drag(StatusItem::Weather));
                 let mut a = r.inset(6.0, 0.0);
                 ui.center(sky_glyph(w.sky, w.day), a.cut_left(19.0), 14.0, 400, ui.c.text);
                 ui.right(&temp, a, 13.0, 600, ui.c.text);
@@ -221,7 +226,8 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 if !apps.is_empty() {
                     f.add(cell, |ui, r| {
                         let names = apps.iter().map(|a| st.app_name(a)).collect::<Vec<_>>().join(", ");
-                        button(ui, r, label, &names, Act::Url(url.into()), Menu::Bar).drag = Some(status_drag(StatusItem::Privacy));
+                        let (s, r) = button(ui, r, label, &names, Act::Url(url.into()), Menu::Bar);
+                        s.drag = Some(status_drag(StatusItem::Privacy));
                         ui.p.icon(glyph, r, 14.0, ui.c.warn);
                     });
                 }
@@ -229,14 +235,15 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
         }
         if item == StatusItem::Keyboard && cfg.touch_keyboard && !small {
             f.add(cell, |ui, r| {
-                button(ui, r, tr("Touch keyboard"), "", Act::TouchKeyboard, Menu::Bar).drag = Some(status_drag(StatusItem::Keyboard));
+                let (s, r) = button(ui, r, tr("Touch keyboard"), "", Act::TouchKeyboard, Menu::Bar);
+                s.drag = Some(status_drag(StatusItem::Keyboard));
                 ui.p.icon(g::KEYBOARD, r, 16.0, ui.c.text);
             });
         }
         if let Some(layout) = st.keyboards.selected().filter(|_| item == StatusItem::Language && cfg.language) {
             f.add(if compact { 34.0 } else { 40.0 }, |ui, r| {
                 let label = format!("{} · {}", layout.language, layout.name);
-                let s = button(ui, r, tr("Keyboard layout"), &label, Act::Toggle(What::Keyboard), Menu::Bar);
+                let (s, r) = button(ui, r, tr("Keyboard layout"), &label, Act::Toggle(What::Keyboard), Menu::Bar);
                 s.drag = Some(status_drag(StatusItem::Language));
                 s.alt = Act::Url("ms-settings:regionlanguage".into());
                 let mut a = r.inset(1.0, 5.0);
@@ -253,7 +260,8 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
             f.add(cell, |ui, r| {
                 let name = if st.net.name.is_empty() { tr("Not connected") } else { &st.net.name };
                 let label = if st.net.wireless { "Wi-Fi" } else { tr("Network") };
-                button(ui, r, label, name, quick(), Menu::Network).drag = Some(status_drag(StatusItem::Network));
+                let (s, r) = button(ui, r, label, name, quick(), Menu::Network);
+                s.drag = Some(status_drag(StatusItem::Network));
                 ui.p.icon(net_glyph(st), r, 16.0, if st.net.online { ui.c.text } else { ui.c.dim });
             });
         }
@@ -262,20 +270,22 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 let level = if st.sound.muted { tr("Muted").to_owned() } else { percent(st.sound.volume) };
                 let device = st.sound.devices.iter().find(|d| d.id == st.sound.device);
                 let detail = device.map_or_else(|| level.clone(), |d| format!("{} · {level}", d.name));
-                button(ui, r, tr("Volume"), &detail, quick(), Menu::Volume).drag = Some(status_drag(StatusItem::Volume));
+                let (s, r) = button(ui, r, tr("Volume"), &detail, quick(), Menu::Volume);
+                s.drag = Some(status_drag(StatusItem::Volume));
                 ui.p.icon(volume_glyph(st), r, 16.0, if st.sound.muted { ui.c.dim } else { ui.c.text });
             });
         }
         if let Some(b) = battery.filter(|_| item == StatusItem::Battery) {
             let number = cfg.battery_percent && !compact;
-            f.add(cell + if number { 34.0 } else { 0.0 }, |ui, mut r| {
+            f.add(cell + if number { 34.0 } else { 0.0 }, |ui, r| {
                 let label = format!("{}%", b.percent);
                 let state = if b.plugged { tr("Plugged in") } else { tr("On battery") };
                 let mut info = format!("{label} · {state}");
                 if let Some(m) = b.minutes.filter(|_| !b.plugged) {
                     info += &format!(" · {} {}", span(m as i64 * 60), tr("left"));
                 }
-                button(ui, r, tr("Battery"), &info, quick(), Menu::Battery).drag = Some(status_drag(StatusItem::Battery));
+                let (s, mut r) = button(ui, r, tr("Battery"), &info, quick(), Menu::Battery);
+                s.drag = Some(status_drag(StatusItem::Battery));
                 ui.p.icon(battery_glyph(b), r.cut_left(cell), 18.0, if b.percent <= 10 && !b.plugged { ui.c.bad } else { ui.c.text });
                 if number {
                     ui.text(&label, r, 12.0, 500, ui.c.dim);
@@ -284,7 +294,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
         }
         if item == StatusItem::Volume && !cfg.volume && !cfg.network && battery.is_none() {
             f.add(cell, |ui, r| {
-                button(ui, r, tr("Quick settings"), "", quick(), Menu::Bar);
+                let (_, r) = button(ui, r, tr("Quick settings"), "", quick(), Menu::Bar);
                 ui.p.icon(g::SETTINGS, r, 15.0, ui.c.text);
             });
         }
@@ -295,7 +305,8 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
             f.add(cell, |ui, r| {
                 let quiet = st.quiet();
                 let detail = if quiet { tr("Quiet").to_owned() } else { st.unread().to_string() };
-                button(ui, r, tr("Notifications"), &detail, Act::Toggle(What::Calendar), Menu::Clock).drag = Some(status_drag(StatusItem::Bell));
+                let (s, r) = button(ui, r, tr("Notifications"), &detail, Act::Toggle(What::Calendar), Menu::Clock);
+                s.drag = Some(status_drag(StatusItem::Bell));
                 ui.p.icon(if quiet { g::MOON } else { g::BELL }, r, 15.0, ui.c.text);
                 if st.unread() > 0 && !quiet {
                     ui.p.circle(r.cx() + 6.0, r.cy() - 6.0, 3.0, ui.c.accent);
@@ -304,7 +315,8 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
         }
         if item == StatusItem::Screenshot {
             f.add(cell, |ui, r| {
-                button(ui, r, tr("Screenshot"), "", Act::Screenshot, Menu::Bar).drag = Some(status_drag(StatusItem::Screenshot));
+                let (s, r) = button(ui, r, tr("Screenshot"), "", Act::Screenshot, Menu::Bar);
+                s.drag = Some(status_drag(StatusItem::Screenshot));
                 ui.p.icon(g::PICTURE, r, 16.0, ui.c.text);
             });
         }
@@ -319,13 +331,15 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
     }
     if !cfg.hidden_buttons.contains(&StatusItem::TaskManager) {
         f.add(cell, |ui, r| {
-            button(ui, r, tr("Task Manager"), "", Act::Url("taskmgr.exe".into()), Menu::Bar).drag = Some(status_drag(StatusItem::TaskManager));
+            let (s, r) = button(ui, r, tr("Task Manager"), "", Act::Url("taskmgr.exe".into()), Menu::Bar);
+            s.drag = Some(status_drag(StatusItem::TaskManager));
             ui.p.icon(g::TASK_MANAGER, r, 16.0, ui.c.text);
         });
     }
     if cfg.show_desktop && !cfg.hidden_buttons.contains(&StatusItem::Desktop) {
         f.add(cell + 2.0, |ui, r| {
-            button(ui, r, tr("Show desktop"), "", Act::Desktop, Menu::Bar).drag = Some(status_drag(StatusItem::Desktop));
+            let (s, r) = button(ui, r, tr("Show desktop"), "", Act::Desktop, Menu::Bar);
+            s.drag = Some(status_drag(StatusItem::Desktop));
             ui.p.icon(g::HOME, r, 16.0, ui.c.text);
         });
     }
