@@ -27,6 +27,8 @@ fn results(query: &str) -> Vec<(Page, &'static str, Option<Island>)> {
         (Look, "Border opacity", "viền border nét"),
         (Look, "Shadow", "bóng đổ"),
         (Look, "Dock vertical position", "cao thấp nâng hạ dock vị trí lề cạnh màn hình vertical position edge margin"),
+        (Look, "Dock icon size", "kích thước icon dock to nhỏ phóng size resize app icon"),
+        (Look, "Dock height", "chiều cao kích thước toàn bộ thanh dock thu nhỏ phóng dock height resize"),
         (Look, "Two-colour gradient", "chuyển sắc gradient"),
         (Look, "Custom accent", "màu nhấn accent"),
         (Look, "Presets", "preset chủ đề lưu nhập xuất import export"),

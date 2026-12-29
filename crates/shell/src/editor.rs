@@ -98,6 +98,7 @@ pub enum Control {
     Padding,
     IconGap,
     StartSize,
+    DockIconSize,
     Shift,
     Width,
     Minimum(Island),
@@ -142,6 +143,7 @@ impl Control {
             Self::Padding => (0, 24),
             Self::IconGap => (2, 32),
             Self::StartSize => (14, 40),
+            Self::DockIconSize => (smooth_core::config::Bar::ICON_SIZE_MIN as i32, smooth_core::config::Bar::ICON_SIZE_MAX as i32),
             Self::Shift => (-500, 500),
             Self::Width => (35, 100),
             Self::Minimum(_) | Self::Maximum(_) => (0, 600),
@@ -214,6 +216,7 @@ impl Control {
             Self::Padding => g.padding = n.unwrap_or(d.padding),
             Self::IconGap => g.icon_gap = n.unwrap_or(d.icon_gap),
             Self::StartSize => g.start_size = n.unwrap_or(d.start_size),
+            Self::DockIconSize => c.bar.icon_size = value.map_or(26.0, |v| v as f32),
             Self::Shift => g.offset = value.unwrap_or_default() as i16,
             Self::Width => g.width = n.unwrap_or(d.width),
             Self::Minimum(i) | Self::Maximum(i) => {
@@ -582,5 +585,32 @@ mod tests {
         assert_eq!((&disk.bar, &disk.look), (&saved.bar, &saved.look));
         assert_eq!(disk.general.name, "keep");
         assert_ne!(c.bar, disk.bar);
+    }
+    #[test]
+    fn dock_icon_size_control_covers_matches_bar_limits_and_resets() {
+        let mut c = Config::default();
+        assert_eq!(Control::DockIconSize.bounds(), (16, 32));
+        Control::DockIconSize.set(&mut c, Scope::All, Some(29));
+        assert_eq!(c.bar.icon_size, 29.0);
+        Control::DockIconSize.set(&mut c, Scope::All, Some(100));
+        assert_eq!(c.bar.icon_size, Bar::ICON_SIZE_MAX);
+        Control::DockIconSize.set(&mut c, Scope::All, Some(2));
+        assert_eq!(c.bar.icon_size, Bar::ICON_SIZE_MIN);
+        Control::DockIconSize.set(&mut c, Scope::All, None);
+        assert_eq!(c.bar.icon_size, 26.0);
+    }
+    #[test]
+    fn dock_height_control_shares_bar_height_and_respects_content_minimums() {
+        let mut c = Config::default();
+        assert_eq!(Control::Height.bounds(), (32, 72));
+        Control::Height.set(&mut c, Scope::All, Some(52));
+        assert_eq!(c.bar.geometry.height, 52);
+        assert_eq!(c.bar.height(), 52.0);
+        Control::Height.set(&mut c, Scope::All, Some(100));
+        assert_eq!(c.bar.geometry.height, 72);
+        Control::Height.set(&mut c, Scope::All, None);
+        assert_eq!(c.bar.geometry.height, 40);
+        c.bar.icon_size = 32.0;
+        assert_eq!(c.bar.height(), 40.0);
     }
 }

@@ -1,5 +1,25 @@
 # Changes
 
+## 1.0.40 - Smooth Plus by Zn1ght
+
+### English
+
+- Add a Dock height control below Dock icon size in Appearance, shared with Bar height in Taskbar, to resize the whole Dock while still respecting icon and Start-button minimums.
+
+### Vietnamese
+
+- Thêm thanh kéo Chiều cao toàn bộ Dock ngay dưới Kích thước icon trên Dock trong Giao diện, dùng chung với Chiều cao thanh ở Taskbar, để thu nhỏ hoặc phóng to cả thanh Dock mà vẫn bảo đảm kích thước icon và nút Start.
+
+## 1.0.39 - Smooth Plus by Zn1ght
+
+### English
+
+- Add a live Dock icon size control directly below Dock vertical position in Appearance, shared with the Taskbar icon size setting.
+
+### Vietnamese
+
+- Thêm thanh kéo Kích thước icon trên Dock ngay dưới Vị trí cao/thấp của Dock trong Giao diện, dùng chung giá trị với mục kích thước icon ở Taskbar.
+
 ## 1.0.38 - Smooth Plus by Zn1ght
 
 ### English

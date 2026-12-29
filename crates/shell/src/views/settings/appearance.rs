@@ -172,6 +172,8 @@ fn glass(l: &mut List) {
     l.adjust(tr("Shadow"), "", f.shadow.unwrap_or(if pal.dark { 100 } else { 55 }).into(), Control::Shadow, "%");
     if matches!(scope, Scope::All | Scope::Taskbar) {
         l.adjust(tr("Dock vertical position"), tr("Distance from the Dock to the screen edge"), st.cfg.bar.geometry.margin.into(), Control::Margin, " px");
+        l.adjust(tr("Dock icon size"), tr("Resize application icons on the Dock"), st.cfg.bar.icon_size.round() as i32, Control::DockIconSize, " px");
+        l.adjust(tr("Dock height"), tr("Resize the whole Dock"), st.cfg.bar.geometry.height.into(), Control::Height, " px");
     }
     l.switch(
         tr("Improve readability"),
