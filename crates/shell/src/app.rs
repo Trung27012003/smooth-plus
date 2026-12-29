@@ -1437,7 +1437,7 @@ impl App {
         // The list of Windows does the job when ours has nothing to show.
         let clips = g.clips_key && self.st.cfg.feeds.clipboard;
         keys::CLIPS.store(on && clips, Relaxed);
-        if on && !self.game && (g.win_key || g.alt_tab || g.media_keys || clips) {
+        if on && (g.win_key || g.alt_tab || g.media_keys || clips) {
             keys::start(self.link.post(Msg::Key));
         } else {
             keys::stop();
@@ -1627,12 +1627,13 @@ impl App {
             self.game = game;
             if game {
                 self.close(false);
-                keys::stop();
             } else {
                 self.take_over();
             }
             for s in &self.screens {
-                s.vanish(game);
+                // Keep the input window registered; its hit region is empty while the Dock is
+                // tucked away, and Win can bring the Dock back without recreating the window.
+                s.vanish(false);
             }
             self.dirty |= topic::CLOCK;
         }

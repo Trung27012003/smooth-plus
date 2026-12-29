@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.44 - Smooth Plus by Zn1ght
+
+### English
+
+- Keep Win-key capture active during full-screen games: Win opens Smooth Plus's Dock and Start menu instead of the Windows Start menu, while the Dock still steps aside automatically on game entry.
+
+### Vietnamese
+
+- Giữ phím Windows hoạt động khi chơi game toàn màn hình: nhấn Win mở Dock và menu Start của Smooth Plus thay vì menu Start của Windows; Dock vẫn tự ẩn khi vào game.
+
 ## 1.0.43 - Smooth Plus by Zn1ght
 
 ### English
