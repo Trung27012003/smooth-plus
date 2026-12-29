@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.49 - Smooth Plus by Zn1ght
+
+### English
+
+- Match the vertical Dock hover animation to the bottom Dock: icons magnify along the column under the pointer, hovered tiles and tray buttons nudge sideways away from the edge, and clicked icons hop and dip horizontally.
+- Bring icons out from the correct screen edge when the Dock reveals or hides on the left or right.
+
+### Vietnamese
+
+- Làm hiệu ứng rê chuột trên Dock dọc giống Dock dưới: icon phóng to theo cột ngay dưới con trỏ, ô và nút system tray nhích ngang ra khỏi mép màn hình, icon khi bấm nhảy và lún theo chiều ngang.
+- Hiện/ẩn icon từ đúng mép màn hình khi Dock bên trái hoặc bên phải trồi lên hoặc thu vào.
+
 ## 1.0.48 - Smooth Plus by Zn1ght
 
 ### English

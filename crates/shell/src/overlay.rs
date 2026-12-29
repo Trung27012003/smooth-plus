@@ -435,7 +435,7 @@ impl Overlay {
                     s.update(&cx, &what, *r, dirty, spring)?;
                     s.glass.background(separate)?;
                     if opens || held {
-                        s.glass.lift(0.0, motion.feedback())?;
+                        s.glass.lift(0.0, 0.0, motion.feedback())?;
                         // Panels lie above the other islands.
                         if let Some((_, c)) = self.carriers.iter().find(|c| c.0 == *i) {
                             self.bars.Children()?.Remove(&c.visual)?;
@@ -826,7 +826,12 @@ impl Overlay {
         let _ = match along {
             Some(v) => {
                 let start = self.island(Island::Apps).map_or(0.0, |r| if vertical { r.y } else { r.x });
-                self.lens.follow((v - start) * self.scale)
+                let at = (v - start) * self.scale;
+                if vertical {
+                    self.lens.follow_y(at)
+                } else {
+                    self.lens.follow(at)
+                }
             }
             None => Ok(()),
         }
@@ -835,7 +840,8 @@ impl Overlay {
     pub fn lens_to(&self, along: f32) {
         let vertical = self.island(Island::Apps).is_some_and(|r| r.w <= 60.0);
         let start = self.island(Island::Apps).map_or(0.0, |r| if vertical { r.y } else { r.x });
-        let _ = self.lens.follow((along - start) * self.scale);
+        let at = (along - start) * self.scale;
+        let _ = if vertical { self.lens.follow_y(at) } else { self.lens.follow(at) };
     }
 
     pub fn levels(&self, v: &[f32; 5], time: Duration) {
@@ -967,12 +973,14 @@ impl Overlay {
             return;
         }
         let Some(s) = self.surface(Slot::Bar(i)).filter(|s| i != Island::Apps && (!up || matches!(s.what, What::Island(_)))) else { return };
-        let dy = match st.edge(self.m.id) {
-            Edge::Bottom => -3.0,
-            Edge::Top => 3.0,
-            Edge::Left | Edge::Right => -3.0,
-        } * self.scale;
-        let _ = s.glass.lift(if up && !motion.reduced { dy.round() } else { 0.0 }, motion.follow());
+        let (dx, dy) = match st.edge(self.m.id) {
+            Edge::Bottom => (0.0, -3.0),
+            Edge::Top => (0.0, 3.0),
+            Edge::Left => (3.0, 0.0),
+            Edge::Right => (-3.0, 0.0),
+        };
+        let on = up && !motion.reduced;
+        let _ = s.glass.lift(if on { (dx * self.scale).round() } else { 0.0 }, if on { (dy * self.scale).round() } else { 0.0 }, motion.follow());
     }
     /// Would something of this size show here, with the pointer there on the desktop?
     pub fn touches(&self, (w, h): (f32, f32), at: (i32, i32)) -> bool {

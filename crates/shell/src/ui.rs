@@ -519,6 +519,8 @@ mod motion_tests {
         assert_eq!(lifted_rect(hit, Edge::Bottom, false), hit);
         assert_eq!(lifted_rect(hit, Edge::Bottom, true), hit.offset(0.0, -3.0));
         assert_eq!(lifted_rect(hit, Edge::Top, true), hit.offset(0.0, 3.0));
+        assert_eq!(lifted_rect(hit, Edge::Left, true), hit.offset(3.0, 0.0));
+        assert_eq!(lifted_rect(hit, Edge::Right, true), hit.offset(-3.0, 0.0));
         assert_eq!(hit, rect(40.0, 8.0, 30.0, 34.0));
     }
 

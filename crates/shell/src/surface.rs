@@ -496,7 +496,7 @@ impl Page {
                         holder.SetCenterPoint(Vector3 { X: gx, Y: gy, Z: 0.0 })?;
                         if cx.st.zoom_on() && !cx.motion.reduced {
                             let b = &cx.st.cfg.bar.buttons;
-                            cx.lens.attach(&holder.cast()?, b.reach as f32 * k, 1.0 + b.zoom as f32 / 100.0)?;
+                            cx.lens.attach(&holder.cast()?, b.reach as f32 * k, 1.0 + b.zoom as f32 / 100.0, cx.st.edge(cx.ctx.monitor).vertical())?;
                         }
                     }
                     if self.held.as_deref() != Some(&s.key) {
@@ -547,7 +547,9 @@ impl Page {
     /// Let a picture feel what happened to it.
     pub fn poke(&self, cx: &Cx, key: &str, p: Poke) -> Result<()> {
         let Some((_, l)) = self.sprites.get(key).and_then(|l| l.pic.as_ref()) else { return Ok(()) };
-        let up = if cx.st.edge(cx.ctx.monitor) == Edge::Bottom || cx.st.edge(cx.ctx.monitor) == Edge::Left { cx.scale } else { -cx.scale };
+        let edge = cx.st.edge(cx.ctx.monitor);
+        let vertical = edge.vertical();
+        let up = if edge == Edge::Bottom || edge == Edge::Right { cx.scale } else { -cx.scale };
         let v: Visual = l.visual.cast()?;
         match p {
             _ if cx.motion.reduced => Ok(()),
@@ -555,7 +557,9 @@ impl Page {
             Poke::Up => scale(&v, None, 1.0, cx.motion.bounce(), Duration::ZERO),
             Poke::Hop(_) if cx.motion.hop().is_zero() => scale(&v, None, 1.0, cx.motion.bounce(), Duration::ZERO),
             // A smaller hop takes less time.
+            Poke::Hop(high) if vertical => play::hop_x(&v, high * up, cx.motion.hop().mul_f32((high / LEAP).sqrt().min(1.0))),
             Poke::Hop(high) => play::hop(&v, high * up, cx.motion.hop().mul_f32((high / LEAP).sqrt().min(1.0))),
+            Poke::Dip if vertical => play::dip_x(&v, 7.0 * up, cx.motion.bounce()),
             Poke::Dip => play::dip(&v, 7.0 * up, cx.motion.bounce()),
         }
     }
@@ -563,7 +567,7 @@ impl Page {
     pub fn emerge(&self, cx: &Cx, x: f32, after: Duration) -> Result<()> {
         let edge = cx.st.edge(cx.ctx.monitor);
         let vertical = edge.vertical();
-        let down = if edge == Edge::Bottom || edge == Edge::Left { 30.0 } else { -30.0 } * cx.scale;
+        let down = if edge == Edge::Bottom || edge == Edge::Right { 30.0 } else { -30.0 } * cx.scale;
         for l in self.sprites.values().filter(|l| l.sprite.magnify) {
             let Some((_, p)) = &l.pic else { continue };
             let far = if vertical { (l.sprite.r.cy() - x).abs() } else { (l.sprite.r.cx() - x).abs() };
