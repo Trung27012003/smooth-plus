@@ -171,9 +171,14 @@ impl Island {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// Settings format version, for one-time migrations of saved settings.
+const CONFIG_VERSION: u8 = 1;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    /// Format version of the saved settings. Missing in files written before 1.0.19.
+    pub schema: u8,
     pub general: General,
     pub context: crate::context::Rules,
     pub presets: BTreeMap<String, crate::preset::Preset>,
@@ -187,6 +192,26 @@ pub struct Config {
     pub games: Games,
     pub feeds: Feeds,
     pub ai: Ai,
+}
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            schema: CONFIG_VERSION,
+            general: General::default(),
+            context: Default::default(),
+            presets: Default::default(),
+            look: Look::default(),
+            bar: Bar::default(),
+            tray: SystemTray::default(),
+            home: Home::default(),
+            weather: WeatherCfg::default(),
+            search: SearchCfg::default(),
+            alerts: Alerts::default(),
+            games: Games::default(),
+            feeds: Feeds::default(),
+            ai: Ai::default(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -958,7 +983,9 @@ impl Config {
             }
             good.try_into().unwrap_or_default()
         }
+        let schema = t.get("schema").and_then(|v| v.as_integer()).unwrap_or(0);
         let mut c = Config {
+            schema: CONFIG_VERSION,
             general: section(&t, "general"),
             context: section(&t, "context"),
             presets: section(&t, "presets"),
@@ -980,6 +1007,10 @@ impl Config {
             c.bar.order.retain(|i| !i.system());
             c.bar.order.extend([Island::Tray, Island::Status]);
             c.tray.align_right = false;
+        }
+        // 1.0.19 made seconds on by default; older files still carry the old default off.
+        if schema < 1 {
+            c.tray.seconds = true;
         }
         c
     }
@@ -1148,6 +1179,15 @@ mod tests {
         assert_eq!(cfg.bar.widgets.cpu, Gauge::Chart);
         assert_eq!(cfg.bar.widgets.average, 1);
         assert_eq!(cfg.look.surfaces.taskbar.opacity, Some(56));
+    }
+
+    #[test]
+    fn old_configs_get_clock_seconds_once_and_keep_the_new_choice() {
+        let mut c = Config::parse("[bar]\nmagnify = false\n[tray]\nseconds = false\n");
+        assert!(c.tray.seconds && c.schema == CONFIG_VERSION);
+        c.tray.seconds = false;
+        let again = Config::parse(&toml::to_string_pretty(&c).unwrap());
+        assert!(!again.tray.seconds);
     }
 
     #[test]

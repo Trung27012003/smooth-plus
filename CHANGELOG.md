@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.20 - Smooth Plus by Zn1ght
+
+### English
+
+- Apply the clock seconds default to existing settings files after updating too (it can still be switched off under Settings → System tray → Show seconds)
+
+### Vietnamese
+
+- Áp dụng mặc định hiện giây trên đồng hồ cho cả file cấu hình cũ sau khi cập nhật (vẫn tắt được trong Cài đặt → System tray → Hiện giây)
+
 ## 1.0.19 - Smooth Plus by Zn1ght
 
 ### English
