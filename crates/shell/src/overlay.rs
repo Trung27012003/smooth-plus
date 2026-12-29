@@ -816,6 +816,22 @@ impl Overlay {
         let f = self.surface(s)?;
         Some((f.page.spot(p)?, f.page.place(p)?.offset(f.rect.x, f.rect.y)))
     }
+    /// Bounding box of the visible result rows in Start search, including the gaps between rows.
+    pub fn result_list(&self) -> Option<Rect> {
+        let s = self.bar.iter().map(|(_, s)| s).chain(self.pop.iter().chain(self.sheet.iter())).find(|s| s.what == What::Start)?;
+        let mut out: Option<Rect> = None;
+        for spot in s.page.out.spots.iter().filter(|spot| matches!(spot.act, Act::Result(_))) {
+            let r = spot.r.offset(s.rect.x, s.rect.y);
+            out = Some(match out {
+                Some(u) => {
+                    let (x, y) = (u.x.min(r.x), u.y.min(r.y));
+                    rect(x, y, u.right().max(r.right()) - x, u.bottom().max(r.bottom()) - y)
+                }
+                None => r,
+            });
+        }
+        out
+    }
     pub fn island(&self, i: Island) -> Option<Rect> {
         self.bar.iter().find(|b| b.0 == i).map(|b| b.1.rect)
     }

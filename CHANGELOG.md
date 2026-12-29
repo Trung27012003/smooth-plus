@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.50 - Smooth Plus by Zn1ght
+
+### English
+
+- Scroll the mouse wheel over the Start search results list to move through result pages and see more matched files.
+
+### Vietnamese
+
+- Dùng cuộn chuột khi rê trên danh sách kết quả tìm kiếm để chuyển trang và xem thêm các tệp phía dưới.
+
 ## 1.0.49 - Smooth Plus by Zn1ght
 
 ### English
