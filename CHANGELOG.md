@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.19 - Smooth Plus by Zn1ght
+
+### English
+
+- Show seconds on the dock clock by default (toggle under Settings → System tray → Show seconds)
+
+### Vietnamese
+
+- Mặc định hiện giây trên đồng hồ ở dock (bật/tắt trong Cài đặt → System tray → Hiện giây)
+
 ## 1.0.18 - Smooth Plus by Zn1ght
 
 ### English

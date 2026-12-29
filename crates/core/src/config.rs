@@ -702,7 +702,7 @@ impl Default for SystemTray {
             privacy: true,
             clock: true,
             two_rows: true,
-            seconds: false,
+            seconds: true,
             bell: true,
             show_desktop: true,
         }
