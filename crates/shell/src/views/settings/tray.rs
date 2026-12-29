@@ -7,12 +7,12 @@ pub(super) fn icons(l: &mut List) {
             c.tray.arrow_last = last;
             c.tray.buttons.retain(|b| *b != StatusItem::Overflow);
             let at = if last { c.tray.buttons.len() } else { 0 };
-        c.tray.buttons.insert(at, StatusItem::Overflow);
-        let key = crate::views::system_tray::status_drag(StatusItem::Overflow);
-        let live: Vec<_> = c.tray.buttons.iter().map(|b| crate::views::system_tray::status_drag(*b)).collect();
-        let others: Vec<_> = c.tray.dock_order.iter().filter(|saved| **saved != key).cloned().collect();
-        let target = if last { others.last() } else { others.first() };
-        smooth_core::tray::place_dock(c, &key, &live, target.map(|target| (target.as_str(), last)));
+            c.tray.buttons.insert(at, StatusItem::Overflow);
+            let key = crate::views::system_tray::status_drag(StatusItem::Overflow);
+            let live: Vec<_> = c.tray.buttons.iter().map(|b| crate::views::system_tray::status_drag(*b)).collect();
+            let others: Vec<_> = c.tray.dock_order.iter().filter(|saved| **saved != key).cloned().collect();
+            let target = if last { others.last() } else { others.first() };
+            smooth_core::tray::place_dock(c, &key, &live, target.map(|target| (target.as_str(), last)));
         }) as Change
     };
     l.pick(tr("Arrow position"), "", &[(tr("Left"), t.buttons.first() == Some(&StatusItem::Overflow), arrow(false)), (tr("Right"), t.buttons.last() == Some(&StatusItem::Overflow), arrow(true))]);
@@ -93,8 +93,13 @@ pub(super) fn order(l: &mut List) {
             }
         }
     }
-    l.button(tr("System button order"), "", tr("Reset"), Act::Set(Rc::new(|c| {
-        c.tray.buttons = StatusItem::ALL.to_vec();
-        c.tray.dock_order.clear();
-    })));
+    l.button(
+        tr("System button order"),
+        "",
+        tr("Reset"),
+        Act::Set(Rc::new(|c| {
+            c.tray.buttons = StatusItem::ALL.to_vec();
+            c.tray.dock_order.clear();
+        })),
+    );
 }

@@ -157,12 +157,12 @@ mod tests {
         let tree = Tree::new();
         tree.file("nested/deep/Hóa đơn tháng 12.pdf");
         tree.file("nested/unrelated.txt");
-        let u = run("hoa don 12", &[tree.0.clone()], 50);
+        let u = run("hoa don 12", std::slice::from_ref(&tree.0), 50);
         assert!(u.finished);
         assert_eq!(u.hits.len(), 1);
         assert!(u.hits[0].name.ends_with(".pdf"));
-        assert!(run("contents are never searched", &[tree.0.clone()], 50).hits.is_empty());
-        let dirs = run("nested", &[tree.0.clone()], 50);
+        assert!(run("contents are never searched", std::slice::from_ref(&tree.0), 50).hits.is_empty());
+        let dirs = run("nested", std::slice::from_ref(&tree.0), 50);
         assert_eq!(dirs.hits.len(), 1);
         assert!(dirs.hits[0].folder);
     }
@@ -181,7 +181,7 @@ mod tests {
         let mut snapshots = vec![];
         scan(
             "report",
-            &[tree.0.clone()],
+            std::slice::from_ref(&tree.0),
             50,
             || {
                 calls.set(calls.get() + 1);
@@ -197,7 +197,7 @@ mod tests {
         let tree = Tree::new();
         tree.file("report-a.txt");
         tree.file("report-b.txt");
-        let u = run("report", &[tree.0.clone()], 1);
+        let u = run("report", std::slice::from_ref(&tree.0), 1);
         assert!(u.finished && u.limited);
         assert_eq!(u.hits.len(), 1);
         let u = run("report", &[tree.0.join("missing"), tree.0.clone()], 50);

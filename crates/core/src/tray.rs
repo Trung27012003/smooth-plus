@@ -181,8 +181,7 @@ mod tests {
     #[test]
     fn application_and_system_icons_share_one_saved_dock_order() {
         let mut cfg = Config::default();
-        let live: Vec<_> = ["status:bell", "status:screenshot", "app:tailscale:1", "app:chat:1", "status:task-manager", "status:desktop"]
-            .into_iter().map(str::to_owned).collect();
+        let live: Vec<_> = ["status:bell", "status:screenshot", "app:tailscale:1", "app:chat:1", "status:task-manager", "status:desktop"].into_iter().map(str::to_owned).collect();
         place_dock(&mut cfg, "app:tailscale:1", &live, Some(("status:bell", false)));
         assert_eq!(cfg.tray.dock_order[0], "app:tailscale:1");
         place_dock(&mut cfg, "app:chat:1", &live, Some(("status:screenshot", false)));

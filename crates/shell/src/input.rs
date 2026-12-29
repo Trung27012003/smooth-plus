@@ -959,9 +959,11 @@ impl App {
         let Some(screen) = self.screen(util::monitor_at(px, py)) else { return };
         let (x, y) = screen.point(px - screen.m.x, py - screen.m.y);
         let hit = screen.hit(&self.st, x, y);
-        let mut row: Vec<_> = [Island::Status, Island::Tray].into_iter().filter_map(|i| screen.surface(Slot::Bar(i))).flat_map(|surface| {
-            surface.page.out.spots.iter().filter_map(|spot| Some((spot.drag.clone()?, spot.r.offset(surface.rect.x, surface.rect.y))))
-        }).collect();
+        let mut row: Vec<_> = [Island::Status, Island::Tray]
+            .into_iter()
+            .filter_map(|i| screen.surface(Slot::Bar(i)))
+            .flat_map(|surface| surface.page.out.spots.iter().filter_map(|spot| Some((spot.drag.clone()?, spot.r.offset(surface.rect.x, surface.rect.y)))))
+            .collect();
         row.sort_by(|a, b| a.1.x.total_cmp(&b.1.x));
         let mut dock_live = vec![];
         for (key, _) in &row {
@@ -970,11 +972,10 @@ impl App {
             }
         }
         let dock_target = match hit {
-            Some((slot @ Slot::Bar(Island::Status | Island::Tray), Some(place))) => screen.spot(slot, place)
-                .and_then(|(spot, r)| Some((spot.drag.clone()?, x > r.cx()))),
+            Some((slot @ Slot::Bar(Island::Status | Island::Tray), Some(place))) => screen.spot(slot, place).and_then(|(spot, r)| Some((spot.drag.clone()?, x > r.cx()))),
             _ => None,
-        }.or_else(|| row.iter().find(|(_, r)| x < r.cx()).map(|(key, _)| (key.clone(), false))
-            .or_else(|| row.last().map(|(key, _)| (key.clone(), true))));
+        }
+        .or_else(|| row.iter().find(|(_, r)| x < r.cx()).map(|(key, _)| (key.clone(), false)).or_else(|| row.last().map(|(key, _)| (key.clone(), true))));
         let on_bar = match self.st.edge(screen.ctx.monitor) {
             smooth_core::config::Edge::Top => (0.0..crate::layout::strip(&self.st, screen.ctx)).contains(&y),
             smooth_core::config::Edge::Bottom => (screen.ctx.h - crate::layout::strip(&self.st, screen.ctx)..screen.ctx.h).contains(&y),
