@@ -43,7 +43,7 @@ fn results(query: &str) -> Vec<(Page, &'static str, Option<Island>)> {
         (Bar, "Space between tiles", "khoảng cách nút"),
         (Bar, "Lock dragging on the taskbar", "kéo thả thứ tự sắp xếp order drag"),
         (Bar, "Place on the screen", "cạnh trên dưới top bottom"),
-        (Bar, "Hide by itself", "auto hide tự ẩn"),
+        (Bar, "Hide by itself", "auto hide tự động ẩn ghim dock luôn hiện ẩn trong app"),
         (Bar, "On every screen", "monitor màn hình"),
         (Apps, "Chrome", "google gộp tách profile cửa sổ group windows trình duyệt"),
         (Apps, "Edge", "gộp tách profile cửa sổ"),

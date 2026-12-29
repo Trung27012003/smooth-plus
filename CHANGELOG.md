@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.32 - Smooth Plus by Zn1ght
+
+### English
+
+- Rename the Vietnamese Dock visibility labels and move the control to the top of Taskbar settings.
+
+### Vietnamese
+
+- Đổi tên mục thành Ghim/ẩn thanh Dock với các lựa chọn Luôn hiện, Ẩn trong app và Luôn ẩn; đưa mục này lên đầu cài đặt Taskbar.
+
 ## 1.0.31 - Smooth Plus by Zn1ght
 
 ### English
