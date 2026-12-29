@@ -11,15 +11,16 @@
 Smooth Plus takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program
 written in Rust, drawn by the compositor that Windows itself uses. No browser engine, no background service, no account.
 
-> **Current release: 1.0.24** ([download](https://github.com/Z-n1ght/smooth-plus/releases/latest)) for Windows 11 x64.
+> **Current release: 1.0.25** ([download](https://github.com/Z-n1ght/smooth-plus/releases/latest)) for Windows 11 x64.
 > It runs natively and is careful with your taskbar. `smooth.exe --try` starts it beside the normal taskbar and changes nothing.
 
 ## Smooth Plus by Zn1ght (English first)
 
 Smooth Plus by **Zn1ght** is a community modification of [Smooth by fursonek](https://github.com/fursonek/smooth). It keeps the original project’s native Windows shell approach and extends it with additional Taskbar layout, Home, appearance, widget, tray, browser-profile, folder, preset, context-rule and MSI installation controls.
 
-### What's new in 1.0.24
+### What's new in 1.0.25
 
+- Status buttons and pinned tray icons now lift smoothly on their own animation layers, like the app icons. Their hit areas stay fixed, and reduced motion disables the lift.
 - Minimized windows keep their saved preview when Chrome or another app gives Windows only an icon. That icon no longer covers the cached picture.
 - Newly discovered and restored windows are captured immediately, so previews are ready sooner.
 - Preview snapshots are kept across Smooth Plus restarts. If a window was already minimized before any picture was saved, open it once to let Smooth Plus capture it.
@@ -46,8 +47,9 @@ Smooth Plus by **Zn1ght** is a community modification of [Smooth by fursonek](ht
 
 Smooth Plus by **Zn1ght** là bản mod cộng đồng dựa trên [Smooth của fursonek](https://github.com/fursonek/smooth). Dự án giữ hướng tiếp cận native Windows của bản gốc và mở rộng các tùy chọn Taskbar, Home, giao diện, widget, system tray, profile trình duyệt, folder icon, preset, context rule và cài đặt MSI.
 
-#### Điểm mới trong 1.0.24
+#### Điểm mới trong 1.0.25
 
+- Các nút trạng thái và icon ghim trên tray nhích lên mượt bằng lớp animation riêng, giống icon ứng dụng. Vùng bấm không đổi; hiệu ứng nhích lên tắt khi Windows tắt animation.
 - Cửa sổ thu nhỏ giữ ảnh xem trước đã lưu khi Chrome hoặc app khác chỉ trả về icon cho Windows. Icon không còn che mất ảnh cửa sổ.
 - Chụp ảnh ngay khi phát hiện cửa sổ mới hoặc vừa khôi phục để có ảnh xem trước sớm hơn.
 - Ảnh xem trước được giữ lại khi khởi động lại Smooth Plus. Nếu cửa sổ đã thu nhỏ mà chưa có ảnh lưu, mở cửa sổ đó lên một lần để Smooth Plus chụp lại.

@@ -2,6 +2,7 @@
 use super::bar::{battery_glyph, degrees, net_glyph, percent, sky_glyph, volume_glyph, Flow};
 use crate::state::*;
 use crate::ui::*;
+use smooth_compose::Align;
 use smooth_core::config::{DayLabel, StatusItem};
 use smooth_core::date::{minutes, span};
 use smooth_core::i18n::{long_date, tr};
@@ -105,15 +106,31 @@ pub(super) fn status_cell(ui: &mut Ui, item: StatusItem, q: Rect) {
     }
 }
 
-/// Makes a button of the status box and says where its content is drawn: a pointed-at one rides up.
+/// The hit area stays still. Content is drawn on its own moving visual by `content`.
 fn button<'a>(ui: &'a mut Ui, r: Rect, name: &str, detail: &str, act: Act, menu: Menu) -> (&'a mut Spot, Rect) {
-    let index = ui.out.spots.len();
-    let lifted = ui.lifted(index, r);
     let s = ui.spot(r.center(r.w, 34.0), name, 10.0, act);
     s.alt = Act::Open(What::Menu(menu));
     s.detail = detail.into();
     s.tip = Some(if detail.is_empty() { name.to_owned() } else { format!("{name} · {detail}") });
-    (s, lifted)
+    (s, r)
+}
+
+/// Keep each button's picture alive across hover changes, just like app icons. Only its
+/// compositor position changes; text, badges and hit areas do not jump or get repainted in place.
+fn content(ui: &mut Ui, r: Rect, parts: Vec<(Rect, Drawn)>) {
+    let index = ui.out.spots.len() - 1;
+    let spot = &ui.out.spots[index];
+    let key = format!("status-button:{}", spot.label);
+    let draw = Drawn::group(r, parts);
+    ui.out.sprites.push(Sprite { key, r: ui.lifted(index, r), draw, magnify: false });
+}
+
+fn glyph(ui: &mut Ui, r: Rect, glyph: char, size: f32, color: smooth_core::color::Color) {
+    content(ui, r, vec![(r, Drawn::Glyph(glyph, size, color))]);
+}
+
+fn text(label: &str, size: f32, weight: u16, color: smooth_core::color::Color, align: Align) -> Drawn {
+    Drawn::Text(label.into(), Ui::style(size, weight, color, align))
 }
 
 fn time(st: &State) -> String {
@@ -175,17 +192,19 @@ fn clock(f: &mut Flow, st: &State, compact: bool) {
         let (s, r) = button(ui, r, tr("Calendar and notifications"), &format!("{}, {time}", long_date(day)), Act::Toggle(What::Calendar), Menu::Clock);
         s.drag = Some(status_drag(StatusItem::Clock));
         let mut a = r.inset(7.0, 0.0);
+        let mut parts = vec![];
         if date.is_empty() {
-            ui.center(&time, a, 12.0, 600, c.text);
+            parts.push((a, text(&time, 12.0, 600, c.text, Align::Center)));
         } else if stacked {
             a = a.center(a.w, 32.0);
-            ui.center(&time, a.cut_top(16.0), 12.0, 600, c.text);
-            ui.center(&date, a, 11.5, 400, c.dim);
+            parts.push((a.cut_top(16.0), text(&time, 12.0, 600, c.text, Align::Center)));
+            parts.push((a, text(&date, 11.5, 400, c.dim, Align::Center)));
         } else {
-            ui.center(&date, a.cut_left(d), 12.0, 400, c.dim);
+            parts.push((a.cut_left(d), text(&date, 12.0, 400, c.dim, Align::Center)));
             a.cut_left(8.0);
-            ui.center(&time, a, 12.0, 500, c.text);
+            parts.push((a, text(&time, 12.0, 500, c.text, Align::Center)));
         }
+        content(ui, r, parts);
     });
 }
 
@@ -213,8 +232,8 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 let (s, r) = button(ui, r, tr("Weather"), &temp, Act::Toggle(What::Weather), Menu::Bar);
                 s.drag = Some(status_drag(StatusItem::Weather));
                 let mut a = r.inset(6.0, 0.0);
-                ui.center(sky_glyph(w.sky, w.day), a.cut_left(19.0), 14.0, 400, ui.c.text);
-                ui.right(&temp, a, 13.0, 600, ui.c.text);
+                let icon = a.cut_left(19.0);
+                content(ui, r, vec![(icon, text(sky_glyph(w.sky, w.day), 14.0, 400, ui.c.text, Align::Center)), (a, text(&temp, 13.0, 600, ui.c.text, Align::Right))]);
             });
         }
         if item == StatusItem::Privacy && cfg.privacy {
@@ -228,7 +247,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                         let names = apps.iter().map(|a| st.app_name(a)).collect::<Vec<_>>().join(", ");
                         let (s, r) = button(ui, r, label, &names, Act::Url(url.into()), Menu::Bar);
                         s.drag = Some(status_drag(StatusItem::Privacy));
-                        ui.p.icon(glyph, r, 14.0, ui.c.warn);
+                        self::glyph(ui, r, glyph, 14.0, ui.c.warn);
                     });
                 }
             }
@@ -237,7 +256,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
             f.add(cell, |ui, r| {
                 let (s, r) = button(ui, r, tr("Touch keyboard"), "", Act::TouchKeyboard, Menu::Bar);
                 s.drag = Some(status_drag(StatusItem::Keyboard));
-                ui.p.icon(g::KEYBOARD, r, 16.0, ui.c.text);
+                glyph(ui, r, g::KEYBOARD, 16.0, ui.c.text);
             });
         }
         if let Some(layout) = st.keyboards.selected().filter(|_| item == StatusItem::Language && cfg.language) {
@@ -248,10 +267,11 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 s.alt = Act::Url("ms-settings:regionlanguage".into());
                 let mut a = r.inset(1.0, 5.0);
                 let single = layout.region.is_empty() || layout.region == layout.code;
-                ui.center(&layout.code, if single { a } else { a.cut_top(15.0) }, 11.0, 600, ui.c.text);
+                let mut parts = vec![(if single { a } else { a.cut_top(15.0) }, text(&layout.code, 11.0, 600, ui.c.text, Align::Center))];
                 if !single {
-                    ui.center(&layout.region, a, 10.5, 500, ui.c.dim);
+                    parts.push((a, text(&layout.region, 10.5, 500, ui.c.dim, Align::Center)));
                 }
+                content(ui, r, parts);
             });
         }
         // The network button lives in the hidden-icons panel behind the chevron. Only without that
@@ -262,7 +282,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 let label = if st.net.wireless { "Wi-Fi" } else { tr("Network") };
                 let (s, r) = button(ui, r, label, name, quick(), Menu::Network);
                 s.drag = Some(status_drag(StatusItem::Network));
-                ui.p.icon(net_glyph(st), r, 16.0, if st.net.online { ui.c.text } else { ui.c.dim });
+                glyph(ui, r, net_glyph(st), 16.0, if st.net.online { ui.c.text } else { ui.c.dim });
             });
         }
         if item == StatusItem::Volume && cfg.volume {
@@ -272,7 +292,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 let detail = device.map_or_else(|| level.clone(), |d| format!("{} · {level}", d.name));
                 let (s, r) = button(ui, r, tr("Volume"), &detail, quick(), Menu::Volume);
                 s.drag = Some(status_drag(StatusItem::Volume));
-                ui.p.icon(volume_glyph(st), r, 16.0, if st.sound.muted { ui.c.dim } else { ui.c.text });
+                glyph(ui, r, volume_glyph(st), 16.0, if st.sound.muted { ui.c.dim } else { ui.c.text });
             });
         }
         if let Some(b) = battery.filter(|_| item == StatusItem::Battery) {
@@ -284,18 +304,20 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 if let Some(m) = b.minutes.filter(|_| !b.plugged) {
                     info += &format!(" · {} {}", span(m as i64 * 60), tr("left"));
                 }
-                let (s, mut r) = button(ui, r, tr("Battery"), &info, quick(), Menu::Battery);
+                let (s, r) = button(ui, r, tr("Battery"), &info, quick(), Menu::Battery);
                 s.drag = Some(status_drag(StatusItem::Battery));
-                ui.p.icon(battery_glyph(b), r.cut_left(cell), 18.0, if b.percent <= 10 && !b.plugged { ui.c.bad } else { ui.c.text });
+                let mut a = r;
+                let mut parts = vec![(a.cut_left(cell), Drawn::Glyph(battery_glyph(b), 18.0, if b.percent <= 10 && !b.plugged { ui.c.bad } else { ui.c.text }))];
                 if number {
-                    ui.text(&label, r, 12.0, 500, ui.c.dim);
+                    parts.push((a, text(&label, 12.0, 500, ui.c.dim, Align::Left)));
                 }
+                content(ui, r, parts);
             });
         }
         if item == StatusItem::Volume && !cfg.volume && !cfg.network && battery.is_none() {
             f.add(cell, |ui, r| {
                 let (_, r) = button(ui, r, tr("Quick settings"), "", quick(), Menu::Bar);
-                ui.p.icon(g::SETTINGS, r, 15.0, ui.c.text);
+                glyph(ui, r, g::SETTINGS, 15.0, ui.c.text);
             });
         }
         if item == StatusItem::Clock && cfg.clock {
@@ -307,17 +329,18 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 let detail = if quiet { tr("Quiet").to_owned() } else { st.unread().to_string() };
                 let (s, r) = button(ui, r, tr("Notifications"), &detail, Act::Toggle(What::Calendar), Menu::Clock);
                 s.drag = Some(status_drag(StatusItem::Bell));
-                ui.p.icon(if quiet { g::MOON } else { g::BELL }, r, 15.0, ui.c.text);
+                let mut parts = vec![(r, Drawn::Glyph(if quiet { g::MOON } else { g::BELL }, 15.0, ui.c.text))];
                 if st.unread() > 0 && !quiet {
-                    ui.p.circle(r.cx() + 6.0, r.cy() - 6.0, 3.0, ui.c.accent);
+                    parts.push((rect(r.cx() + 3.0, r.cy() - 9.0, 6.0, 6.0), Drawn::Dot(ui.c.accent)));
                 }
+                content(ui, r, parts);
             });
         }
         if item == StatusItem::Screenshot {
             f.add(cell, |ui, r| {
                 let (s, r) = button(ui, r, tr("Screenshot"), "", Act::Screenshot, Menu::Bar);
                 s.drag = Some(status_drag(StatusItem::Screenshot));
-                ui.p.icon(g::PICTURE, r, 16.0, ui.c.text);
+                glyph(ui, r, g::PICTURE, 16.0, ui.c.text);
             });
         }
         if matches!(item, StatusItem::TaskManager | StatusItem::Desktop) {
@@ -333,14 +356,14 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
         f.add(cell, |ui, r| {
             let (s, r) = button(ui, r, tr("Task Manager"), "", Act::Url("taskmgr.exe".into()), Menu::Bar);
             s.drag = Some(status_drag(StatusItem::TaskManager));
-            ui.p.icon(g::TASK_MANAGER, r, 16.0, ui.c.text);
+            glyph(ui, r, g::TASK_MANAGER, 16.0, ui.c.text);
         });
     }
     if cfg.show_desktop && !cfg.hidden_buttons.contains(&StatusItem::Desktop) {
         f.add(cell + 2.0, |ui, r| {
             let (s, r) = button(ui, r, tr("Show desktop"), "", Act::Desktop, Menu::Bar);
             s.drag = Some(status_drag(StatusItem::Desktop));
-            ui.p.icon(g::HOME, r, 16.0, ui.c.text);
+            glyph(ui, r, g::HOME, 16.0, ui.c.text);
         });
     }
     f.gap(6.0);

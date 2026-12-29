@@ -147,6 +147,15 @@ pub enum Drawn {
     Chevron(bool),
     /// The mark of Start.
     Mark,
+    Glyph(char, f32, Color),
+    Text(String, TextStyle),
+    /// Painted together, but moved as one compositor visual (for clocks and status buttons).
+    Group(Vec<(Rect, Drawn)>),
+}
+impl Drawn {
+    pub fn group(r: Rect, parts: Vec<(Rect, Drawn)>) -> Self {
+        Self::Group(parts.into_iter().map(|(at, part)| (at.offset(-r.x, -r.y), part)).collect())
+    }
 }
 impl PartialEq for Drawn {
     fn eq(&self, o: &Self) -> bool {
@@ -158,6 +167,9 @@ impl PartialEq for Drawn {
             (Drawn::Dot(a), Drawn::Dot(b)) => a == b,
             (Drawn::Chevron(a), Drawn::Chevron(b)) => a == b,
             (Drawn::Mark, Drawn::Mark) => true,
+            (Drawn::Glyph(a, s, c), Drawn::Glyph(b, t, d)) => a == b && s == t && c == d,
+            (Drawn::Text(a, s), Drawn::Text(b, t)) => a == b && s == t,
+            (Drawn::Group(a), Drawn::Group(b)) => a == b,
             _ => false,
         }
     }
@@ -224,11 +236,7 @@ impl<'a, 'p> Ui<'a, 'p> {
     }
     /// A button pointed at inside a shared box rides up a little; its hit area stays where it was.
     pub fn lifted(&self, index: usize, r: Rect) -> Rect {
-        if self.hovered != Some(index) {
-            return r;
-        }
-        let dy = if self.st.edge(self.ctx.monitor) == smooth_core::config::Edge::Bottom { -3.0 } else { 3.0 };
-        rect(r.x, r.y + dy, r.w, r.h)
+        lifted_rect(r, self.st.edge(self.ctx.monitor), self.hovered == Some(index))
     }
     pub fn style(size: f32, weight: u16, color: Color, align: Align) -> TextStyle {
         TextStyle { size, weight, align, color, wrap: false }
@@ -423,6 +431,17 @@ impl<'a, 'p> Ui<'a, 'p> {
     }
 }
 
+fn lifted_rect(r: Rect, edge: smooth_core::config::Edge, on: bool) -> Rect {
+    let dy = if !on {
+        0.0
+    } else if edge == smooth_core::config::Edge::Bottom {
+        -3.0
+    } else {
+        3.0
+    };
+    r.offset(0.0, dy)
+}
+
 pub fn letter(p: &Painter, c: &Palette, name: &str, r: Rect) {
     p.fill(r, r.h * 0.26, c.track);
     let l: String = name.chars().next().unwrap_or('?').to_uppercase().collect();
@@ -457,6 +476,13 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
         Drawn::Chevron(up) => p.icon(if *up { g::UP } else { g::DOWN }, r, 12.0, c.text),
+        Drawn::Glyph(glyph, size, color) => p.icon(*glyph, r, *size, *color),
+        Drawn::Text(text, style) => p.text(text, r, *style),
+        Drawn::Group(parts) => {
+            for (at, part) in parts {
+                draw_sprite(p, c, part, at.offset(r.x, r.y));
+            }
+        }
         // Four drops around a point.
         Drawn::Mark => {
             for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
@@ -479,4 +505,37 @@ pub fn bytes(n: u64) -> String {
     };
     let s = if v >= 100.0 || u == "KB" { format!("{v:.0}") } else { format!("{v:.1}") };
     format!("{} {u}", if smooth_core::i18n::decimal_comma() { s.replace('.', ",") } else { s })
+}
+
+#[cfg(test)]
+mod motion_tests {
+    use super::*;
+    use smooth_core::config::Edge;
+
+    #[test]
+    fn hovering_moves_only_the_picture_not_its_hit_area() {
+        let hit = rect(40.0, 8.0, 30.0, 34.0);
+        assert_eq!(lifted_rect(hit, Edge::Bottom, false), hit);
+        assert_eq!(lifted_rect(hit, Edge::Bottom, true), hit.offset(0.0, -3.0));
+        assert_eq!(lifted_rect(hit, Edge::Top, true), hit.offset(0.0, 3.0));
+        assert_eq!(hit, rect(40.0, 8.0, 30.0, 34.0));
+    }
+
+    #[test]
+    fn moving_a_status_button_keeps_the_same_cached_artwork() {
+        let r = rect(100.0, 10.0, 90.0, 34.0);
+        let artwork = |r: Rect| {
+            Drawn::group(
+                r,
+                vec![
+                    (rect(r.x, r.y, r.w, 16.0), Drawn::Text("16:29:00".into(), Ui::style(12.0, 600, Color::WHITE, Align::Center))),
+                    (rect(r.x, r.y + 16.0, r.w, 18.0), Drawn::Text("14/05/2026".into(), Ui::style(11.5, 400, Color::WHITE, Align::Center))),
+                ],
+            )
+        };
+        assert!(artwork(r) == artwork(r.offset(0.0, -3.0)));
+        let Drawn::Group(parts) = artwork(r) else { unreachable!() };
+        assert_eq!(parts[0].0, rect(0.0, 0.0, 90.0, 16.0));
+        assert_eq!(parts[1].0, rect(0.0, 16.0, 90.0, 18.0));
+    }
 }

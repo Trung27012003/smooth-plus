@@ -312,7 +312,7 @@ impl Page {
         });
         self.chrome.paint(at.w, at.h, k, |p| {
             let mut ui = Ui::new(p, cx.st, cx.ctx);
-            ui.hovered = hovered;
+            ui.hovered = hovered.filter(|_| !cx.motion.reduced);
             views::draw(&mut ui, w);
             out = ui.out;
         })?;

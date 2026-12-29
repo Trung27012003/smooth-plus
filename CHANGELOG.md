@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.25 - Smooth Plus by Zn1ght
+
+### English
+
+- Animate each status button and pinned tray icon on its own compositor layer, so hovering over the clock, language, volume and other controls moves them smoothly instead of jumping
+- Keep button hit areas fixed during the hover animation and respect Windows' reduced-motion setting
+
+### Vietnamese
+
+- Chuyển từng nút trạng thái và icon ghim trên tray sang lớp chuyển động riêng, giúp đồng hồ, ngôn ngữ, âm lượng và các nút khác nhích lên mượt khi rê chuột, không còn nhảy cóc
+- Giữ nguyên vùng bấm khi nút chuyển động và tắt hiệu ứng nhích lên khi Windows tắt animation
+
 ## 1.0.24 - Smooth Plus by Zn1ght
 
 ### English

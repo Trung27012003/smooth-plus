@@ -54,7 +54,13 @@ fn tray_icon_in(ui: &mut Ui, i: usize, q: Rect, lift: bool) {
     s.alt = Act::TrayMenu(i);
     s.tip = Some(tip);
     let size = (ui.st.cfg.tray.icon_size as f32).min(q.w - 2.0).min(q.h - 2.0);
-    ui.picture(&IconRef::File(format!("tray:{i}")), draw.center(size, size));
+    if lift {
+        let id = format!("tray:{i}");
+        let draw = ui.st.icon(&id).map_or_else(|| Drawn::Letter(ui.st.app_name(&id)), |b| Drawn::Icon(b, 1.0));
+        ui.out.sprites.push(Sprite { key: format!("tray-button:{i}"), r: ui.lifted(index, q).center(size, size), draw, magnify: false });
+    } else {
+        ui.picture(&IconRef::File(format!("tray:{i}")), draw.center(size, size));
+    }
 }
 fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
     st.screens.iter().find(|s| s.monitor == ctx.monitor)
