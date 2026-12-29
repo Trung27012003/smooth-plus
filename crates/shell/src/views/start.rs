@@ -105,10 +105,13 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     }
     let pins = pinned(st).len().div_ceil(COLS).clamp(1, 3) as f32;
     let recent = if st.cfg.search.recent { st.recent.len().min(6).div_ceil(2) as f32 } else { 0.0 };
-    // Pins, recent files and the beginning of all apps, so that it is clear there is more below.
-    let apps = if listed(st).is_empty() { 0.0 } else { 34.0 + 2.4 * TILE };
+    // Give app browsing up to 80% of the monitor height instead of stopping after 2.4 rows.
+    // Keep a short menu when there are few apps; the remainder stays scrollable.
+    let all = listed(st);
+    let apps = if all.is_empty() { 0.0 } else { 34.0 + (all.len().div_ceil(COLS) as f32).max(2.4) * TILE };
     let list = 30.0 + pins * TILE + if recent > 0.0 { 34.0 + recent * 48.0 } else { 0.0 } + apps;
-    (640.0, (PAD + 48.0 + 12.0 + list + 10.0 + 40.0 + PAD).min(ctx.h - 24.0))
+    let limit = (ctx.h * 0.8).min((ctx.h - 24.0).max(1.0));
+    (640.0, (PAD + 48.0 + 12.0 + list + 10.0 + 40.0 + PAD).min(limit))
 }
 
 pub fn draw(ui: &mut Ui) {
@@ -283,6 +286,56 @@ mod tests {
     use super::*;
     fn app(id: &str, added: i64) -> smooth_platform::apps::App {
         smooth_platform::apps::App { id: id.into(), name: id.to_uppercase(), target: format!(r"C:\Apps\{id}.exe"), added, ..Default::default() }
+    }
+    fn example() -> State {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: smooth_core::config::Lang::En, accent: None };
+        let mut st = State::new(Default::default(), look);
+        st.cfg.search.all_apps = true;
+        st.cfg.search.recent = false;
+        st.cfg.bar.start_pins = Some(vec![]);
+        st.apps = (0..180).map(|i| app(&format!("app-{i}"), 0)).collect();
+        st
+    }
+
+    #[test]
+    fn app_browsing_uses_eighty_percent_of_each_monitor_height() {
+        let mut st = example();
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            for height in [720.0, 768.0, 1080.0, 1440.0, 2160.0] {
+                let ctx = Ctx { wrapped: 0, extra: 0, apps: 10, monitor: 1, w: 1920.0 / scale, h: height / scale };
+                assert_eq!(size(&st, ctx).1, ctx.h * 0.8);
+                for edge in [smooth_core::config::Edge::Bottom, smooth_core::config::Edge::Top] {
+                    st.cfg.bar.edge = edge;
+                    let panel = crate::layout::popover(&st, ctx, rect(300.0, 0.0, 40.0, 40.0), size(&st, ctx));
+                    assert!(panel.y >= crate::layout::MARGIN && panel.bottom() <= ctx.h - crate::layout::MARGIN);
+                    assert!(panel.h > ctx.h * 0.5);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_small_app_list_does_not_leave_a_screenful_of_empty_space() {
+        let mut st = example();
+        let ctx = Ctx { wrapped: 0, extra: 0, apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        let tall = size(&st, ctx).1;
+        st.apps.truncate(8);
+        let short = size(&st, ctx).1;
+        assert!(short < tall);
+        st.cfg.search.all_apps = false;
+        assert!(size(&st, ctx).1 < short);
+    }
+
+    #[test]
+    fn typing_keeps_the_existing_search_result_layout() {
+        let mut st = example();
+        let ctx = Ctx { wrapped: 0, extra: 0, apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        st.drafts.insert(Field::Search, smooth_core::edit::TextBox::new("app"));
+        let search = size(&st, ctx);
+        assert_eq!(search.0, 800.0);
+        assert!(search.1 < ctx.h * 0.5);
+        st.apps.clear();
+        assert_eq!(size(&st, ctx), search);
     }
     #[test]
     fn all_apps_starts_with_recently_installed_then_recently_opened() {

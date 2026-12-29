@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.26 - Smooth Plus by Zn1ght
+
+### English
+
+- Let Start's app list grow to 80% of the monitor height so more apps are visible at once, while keeping the dock clear and leaving short lists compact
+- Keep the existing search-results layout when typing
+
+### Vietnamese
+
+- Cho menu Start cao tối đa 80% màn hình để hiện nhiều app hơn, vẫn chừa chỗ cho dock và giữ menu gọn khi danh sách app ngắn
+- Giữ nguyên bố cục kết quả tìm kiếm khi gõ
+
 ## 1.0.25 - Smooth Plus by Zn1ght
 
 ### English
