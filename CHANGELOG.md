@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.34 - Smooth Plus by Zn1ght
+
+### English
+
+- Add Dock vertical position directly below Shadow in Appearance (All and Taskbar), using the existing edge margin with live adjustment, save, undo and reset.
+
+### Vietnamese
+
+- Thêm Vị trí cao/thấp của Dock ngay dưới Độ đậm bóng trong Giao diện (Tất cả và Taskbar), cho chỉnh khoảng cách tới cạnh màn hình, xem thay đổi trực tiếp, lưu, hoàn tác và đặt lại.
+
 ## 1.0.33 - Smooth Plus by Zn1ght
 
 ### English

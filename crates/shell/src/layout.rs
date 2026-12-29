@@ -299,6 +299,30 @@ mod tests {
         Gfx::fonts().unwrap()
     }
     #[test]
+    fn dock_vertical_position_moves_the_row_without_resizing_it() {
+        let fonts = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        for &edge in Edge::ALL {
+            st.cfg.bar.edge = edge;
+            st.cfg.bar.geometry.margin = 0;
+            let baseline = islands(&st, &fonts, &mut ctx, None);
+            for margin in [8, 20, 40] {
+                st.cfg.bar.geometry.margin = margin;
+                let moved = islands(&st, &fonts, &mut ctx, None);
+                assert_eq!(baseline.len(), moved.len());
+                let dy = if edge == Edge::Bottom { -(margin as f32) } else { margin as f32 };
+                for ((a, before), (b, after)) in baseline.iter().zip(&moved) {
+                    assert_eq!(a, b);
+                    assert_eq!(before.x, after.x);
+                    assert_eq!(before.w, after.w);
+                    assert_eq!(before.h, after.h);
+                    assert!((after.y - before.y - dy).abs() < 0.01);
+                    assert!(after.y >= 0.0 && after.bottom() <= ctx.h);
+                }
+            }
+        }
+    }
+    #[test]
     fn physical_margins_match_on_fractional_dpi_and_widget_overflow() {
         use smooth_core::config::{HomeMode, Size};
         let fonts = shared();

@@ -170,6 +170,9 @@ fn glass(l: &mut List) {
     l.adjust(tr("Corner radius"), tr("Limited to half the height"), f.radius.unwrap_or(if panels { 28 } else { 22 }).into(), Control::Radius, " px");
     l.adjust(tr("Border opacity"), "", f.border_opacity.unwrap_or((pal.rim.a * 100.0).round() as u8).into(), Control::BorderOpacity, "%");
     l.adjust(tr("Shadow"), "", f.shadow.unwrap_or(if pal.dark { 100 } else { 55 }).into(), Control::Shadow, "%");
+    if matches!(scope, Scope::All | Scope::Taskbar) {
+        l.adjust(tr("Dock vertical position"), tr("Distance from the Dock to the screen edge"), st.cfg.bar.geometry.margin.into(), Control::Margin, " px");
+    }
     l.switch(
         tr("Improve readability"),
         tr("Strengthen text and its background"),

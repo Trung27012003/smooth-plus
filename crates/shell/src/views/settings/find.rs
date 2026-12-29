@@ -26,6 +26,7 @@ fn results(query: &str) -> Vec<(Page, &'static str, Option<Island>)> {
         (Look, "Corner radius", "bo góc độ tròn"),
         (Look, "Border opacity", "viền border nét"),
         (Look, "Shadow", "bóng đổ"),
+        (Look, "Dock vertical position", "cao thấp nâng hạ dock vị trí lề cạnh màn hình vertical position edge margin"),
         (Look, "Two-colour gradient", "chuyển sắc gradient"),
         (Look, "Custom accent", "màu nhấn accent"),
         (Look, "Presets", "preset chủ đề lưu nhập xuất import export"),
