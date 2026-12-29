@@ -13,7 +13,7 @@ use std::rc::Rc;
 
 pub const W: f32 = 880.0;
 pub const H: f32 = 620.0;
-const NAV: f32 = 216.0;
+pub(crate) const NAV: f32 = 216.0;
 const ROW_PAD: f32 = 16.0;
 const ROW_RADIUS: f32 = 14.0;
 
@@ -55,7 +55,7 @@ pub fn draw(ui: &mut Ui, p: Page) {
         s.detail = "Ctrl + F".into();
     }
     nav.cut_top(6.0);
-    let row = (nav.h / (Page::ALL.len() + 1) as f32).min(40.0);
+    let row = (nav.h / Page::ALL.len() as f32).min(40.0);
     for x in Page::ALL {
         let r = nav.cut_top(row).inset(0.0, 1.5);
         let on = x == p;
@@ -70,17 +70,6 @@ pub fn draw(ui: &mut Ui, p: Page) {
         ui.text(name, q, 13.0, if on { 600 } else { 400 }, c.text);
         if x == Page::About && ui.st.update.newer().is_some() {
             ui.p.circle(r.right() - 14.0, r.cy(), 3.5, c.accent);
-        }
-        if x == Page::Look {
-            let r = nav.cut_top(row).inset(0.0, 1.5);
-            ui.spot(r, tr("New version"), 12.0, Act::Open(What::Update));
-            let mut q = r.inset(11.0, 0.0);
-            ui.p.icon(g::UPDATE, q.cut_left(18.0), 15.0, c.dim);
-            q.cut_left(11.0);
-            ui.text(tr("New version"), q, 13.0, 400, c.text);
-            if ui.st.update.newer().is_some() {
-                ui.p.circle(r.right() - 14.0, r.cy(), 3.5, c.accent);
-            }
         }
     }
     ui.p.fill(rect(a.x, a.y + 16.0, 1.0, a.h - 32.0), 0.0, c.line);

@@ -777,6 +777,16 @@ impl App {
 
     fn event(&mut self, e: Ev) {
         match e {
+            Ev::MoveSettings(h) => {
+                if self.screens.iter().any(|s| s.input == h) && matches!(self.panel(), Some(What::Settings(_))) {
+                    self.dirty |= topic::VIEW;
+                }
+            }
+            Ev::CloseSettings(h) => {
+                if self.screens.iter().any(|s| s.input == h) && matches!(self.panel(), Some(What::Settings(_))) {
+                    self.close(true);
+                }
+            }
             Ev::Active(h, on) => {
                 if !self.screens.iter().any(|s| s.input == h) {
                     return;
@@ -791,7 +801,7 @@ impl App {
                     return;
                 }
                 // Clicking anywhere else closes what is open.
-                if !on && !self.soft && self.shown.panel.is_some() && !matches!(self.panel(), Some(What::Switcher | What::Welcome(_))) {
+                if !on && !self.soft && self.shown.panel.is_some() && !matches!(self.panel(), Some(What::Switcher | What::Welcome(_) | What::Settings(_))) {
                     self.close(false);
                 } else if !on {
                     self.close_menu();
@@ -851,7 +861,15 @@ impl App {
             }
             Ev::Call(Call::Quit) => self.quit(),
             Ev::Shortcut(key) => self.shortcut(key),
-            Ev::Call(Call::Show) => self.open(What::Settings(Page::General), None, None),
+            Ev::Call(Call::Show) => {
+                if let Some(p) = self.shown.panel.as_ref().filter(|p| matches!(p.what, What::Settings(_))) {
+                    if let Some(s) = self.screen(p.monitor) {
+                        win::restore_focus(s.settings.hwnd);
+                    }
+                } else {
+                    self.open(What::Settings(Page::General), None, None);
+                }
+            }
             Ev::Drop(h, files, text) => self.dropped(h, files, text),
             Ev::Drag(h, at) => self.dragged(h, at),
             Ev::Ask(h, n, a) => self.asked(h, n, a),
@@ -1392,7 +1410,7 @@ impl App {
         let g = &self.st.cfg.general;
         let on = !self.run.trial;
         keys::WIN.store(on && g.win_key, Relaxed);
-        keys::ALT_TAB.store(on && g.alt_tab, Relaxed);
+        keys::ALT_TAB.store(on && g.alt_tab && !matches!(self.panel(), Some(What::Settings(_))), Relaxed);
         keys::VOLUME.store(on && g.media_keys, Relaxed);
         // The list of Windows does the job when ours has nothing to show.
         let clips = g.clips_key && self.st.cfg.feeds.clipboard;
@@ -1801,6 +1819,9 @@ impl App {
         let fresh = self.panel() != Some(&what);
         let was = std::mem::take(&mut self.soft);
         self.shown.panel = Some(Panel { what: what.clone(), monitor, from: from.unwrap_or(rect(0.0, 0.0, 0.0, 0.0)) });
+        // While Settings is open, Windows owns Alt+Tab so its independent window
+        // can be revisited without replacing the current settings surface.
+        keys::ALT_TAB.store(!self.run.trial && self.st.cfg.general.alt_tab && !matches!(what, What::Settings(_)), Relaxed);
         self.passing = None;
         self.shown.tip = None;
         self.st.monitor = monitor;
@@ -1816,7 +1837,7 @@ impl App {
         }
         self.dirty |= topic::VIEW;
         if what != What::Switcher && !self.run.hands_off {
-            if let Some(h) = self.screen(monitor).map(|s| s.input) {
+            if let Some(h) = self.screen(monitor).map(|s| if matches!(what, What::Settings(_)) && s.settings.visible { s.settings.hwnd } else { s.input }) {
                 let front = wins::foreground();
                 if front != h {
                     if !self.screens.iter().any(|s| s.input == front) {
@@ -2057,6 +2078,11 @@ impl App {
     }
     /// Close what is open. `back`: return the keyboard to whoever had it.
     pub fn close(&mut self, back: bool) {
+        // Launching/activating another app dismisses transient Dock panels, not Settings.
+        if !back && matches!(self.panel(), Some(What::Settings(_))) {
+            self.close_menu();
+            return;
+        }
         if self.st.bar_search {
             self.st.bar_search = false;
             self.bar_search_open = false;
@@ -2070,6 +2096,7 @@ impl App {
         self.close_menu();
         self.shown.tip = None;
         let Some(p) = self.shown.panel.take() else { return };
+        keys::ALT_TAB.store(!self.run.trial && self.st.cfg.general.alt_tab, Relaxed);
         self.set_field(None);
         self.cancel_design();
         self.st.drafts.remove(&Field::FindSetting);

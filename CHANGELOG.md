@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.33 - Smooth Plus by Zn1ght
+
+### English
+
+- Remove the New version shortcut from the Settings sidebar.
+- Show Settings in its own movable, non-topmost desktop window. Keep the active page, scroll position and edits when switching apps, and support Windows Alt+Tab, minimize/restore and Alt+F4.
+
+### Vietnamese
+
+- Bỏ mục Phiên bản mới khỏi thanh bên Cài đặt.
+- Cho Cài đặt có cửa sổ riêng, kéo di chuyển được và không ghim trên ứng dụng khác. Giữ trang, vị trí cuộn và nội dung đang chỉnh khi chuyển ứng dụng; hỗ trợ Alt+Tab, thu nhỏ/khôi phục và Alt+F4 của Windows.
+
 ## 1.0.32 - Smooth Plus by Zn1ght
 
 ### English

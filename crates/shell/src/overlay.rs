@@ -142,6 +142,7 @@ pub struct Overlay {
     pub ctx: Ctx,
     pub show: isize,
     pub input: isize,
+    pub settings: crate::settings_window::SettingsWindow,
     gfx: Rc<Gfx>,
     _target: DesktopWindowTarget,
     /// The islands, and what opens above them.
@@ -212,6 +213,7 @@ impl Overlay {
             scale,
             show,
             input,
+            settings: crate::settings_window::SettingsWindow::new(c, input, (m.x, m.y))?,
             gfx: gfx.clone(),
             _target: target,
             bars,
@@ -446,6 +448,15 @@ impl Overlay {
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens, styles: &self.style };
 
         // What floats: at most one popover, one sheet, one menu, one tooltip.
+        let settings_open = matches!(panel.as_ref().map(|p| &p.what), Some(What::Settings(_)));
+        if self.sheet.as_ref().is_some_and(|s| matches!(s.what, What::Settings(_))) && !settings_open {
+            let s = self.sheet.take().unwrap();
+            self.settings.root.Children()?.Remove(&s.glass.root)?;
+        }
+        if !settings_open {
+            self.settings.hide();
+        }
+        let settings_rect = self.settings.rect(self.scale);
         let floating = |p: &Option<Panel>, sheet: bool| p.clone().filter(|p| grown.is_none() && in_the_middle(&p.what) == sheet);
         let apps = places.iter().find(|i| i.0 == Island::Apps && st.zoom_on()).map(|i| i.1);
         let dock = self.bar.iter().map(|(_, s)| (s.rect.x, s.rect.right())).fold(None::<(f32, f32)>, |a, (l, r)| Some(a.map_or((l, r), |(x0, x1)| (x0.min(l), x1.max(r)))));
@@ -464,6 +475,14 @@ impl Overlay {
                 }
             }
             match &p.what {
+                What::Settings(_) => {
+                    let mut r = layout::middle(cx.ctx, s);
+                    if let Some(at) = settings_rect {
+                        r.x = at.x;
+                        r.y = at.y;
+                    }
+                    r
+                }
                 w if in_the_middle(w) => layout::middle(cx.ctx, s),
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 // Magnified apps reach above the bar.
@@ -479,12 +498,16 @@ impl Overlay {
                 (Some(s), Some(p)) => {
                     let r = rect_of(&p);
                     let jump = matches!(p.what, What::Menu(_)) && s.what != p.what;
-                    s.update(&cx, &p.what, r, dirty, if jump { None } else { motion.follow().filter(|_| s.what == p.what).or(motion.panel()) })?;
+                    s.update(&cx, &p.what, r, dirty, if jump || matches!(p.what, What::Settings(_)) { None } else { motion.follow().filter(|_| s.what == p.what).or(motion.panel()) })?;
                 }
                 (None, Some(p)) => {
                     let r = rect_of(&p);
                     let s = Surface::new(&cx, size, &p.what, r, anchor)?;
-                    self.panels.Children()?.InsertAtTop(&s.glass.root)?;
+                    if matches!(p.what, What::Settings(_)) {
+                        self.settings.root.Children()?.InsertAtTop(&s.glass.root)?;
+                    } else {
+                        self.panels.Children()?.InsertAtTop(&s.glass.root)?;
+                    }
                     let at = match &p.what {
                         What::Menu(_) => (p.from.x, p.from.y),
                         _ if anchor == (0.5, 0.5) => (r.cx(), r.cy()),
@@ -505,6 +528,12 @@ impl Overlay {
                     self.leaving.push((s, None));
                 }
                 (None, None) => {}
+            }
+        }
+        if settings_open {
+            if let Some(s) = &self.sheet {
+                let controls = s.page.out.spots.iter().map(|spot| spot.r).collect();
+                self.settings.place(s.rect, self.scale, controls)?;
             }
         }
         self.haul(st, motion, shown.cargo.as_ref(), dirty)?;
@@ -633,6 +662,9 @@ impl Overlay {
             v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, 0));
         }
         for s in self.bar.iter().filter(|b| self.side.shows(b.0)).map(|b| &b.1).chain([&self.pop, &self.sheet, &self.menu].into_iter().flatten()) {
+            if matches!(s.what, What::Settings(_)) {
+                continue;
+            }
             let r = px(s.rect, k);
             v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(st, self.m.id, &s.what, s.rect.h) * k) as i32));
         }

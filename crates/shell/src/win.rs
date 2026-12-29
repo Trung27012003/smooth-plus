@@ -46,6 +46,8 @@ pub enum Ev {
     Char(char),
     Ime(Ime),
     Active(isize, bool),
+    MoveSettings(isize),
+    CloseSettings(isize),
     /// The shell hook: code and window.
     Shell(u32, isize),
     Clipboard,
@@ -128,8 +130,16 @@ fn call_message() -> u32 {
 
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe {
-        let me = id(h);
+        if let Some(result) = crate::settings_window::message(h, m, w, l) {
+            return result;
+        }
+        let me = crate::settings_window::input(id(h));
         let (x, y) = ((l.0 & 0xffff) as i16 as i32, (l.0 >> 16 & 0xffff) as i16 as i32);
+        let (x, y) = if matches!(m, WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP) {
+            crate::settings_window::point(id(h), x, y)
+        } else {
+            (x, y)
+        };
         let [shell, explorer, call] = IDS.get();
         match m {
             WM_HOTKEY if (1..=9).contains(&w.0) => push(Ev::Shortcut(w.0 as u8)),
@@ -155,7 +165,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             WM_MOUSEWHEEL => {
                 let mut p = POINT { x, y };
                 let _ = ScreenToClient(h, &mut p);
-                push(Ev::Wheel(me, (w.0 >> 16) as i16 as i32, p.x, p.y));
+                let (x, y) = crate::settings_window::point(id(h), p.x, p.y);
+                push(Ev::Wheel(me, (w.0 >> 16) as i16 as i32, x, y));
             }
             WM_SETCURSOR => {
                 if let Ok(c) = LoadCursorW(None, if TEXT_CURSOR.get() { IDC_IBEAM } else { IDC_ARROW }) {
@@ -363,7 +374,7 @@ pub fn capture(h: Option<isize>) {
     unsafe {
         match h {
             Some(h) => {
-                SetCapture(hwnd(h));
+                SetCapture(hwnd(crate::settings_window::capture_target(h)));
             }
             None => {
                 let _ = ReleaseCapture();
@@ -378,6 +389,14 @@ pub fn focus(h: isize) {
         let _ = SetForegroundWindow(hwnd(h));
         let _ = SetFocus(Some(hwnd(h)));
     }
+}
+pub fn restore_focus(h: isize) {
+    unsafe {
+        if IsIconic(hwnd(h)).as_bool() {
+            let _ = ShowWindow(hwnd(h), SW_RESTORE);
+        }
+    }
+    focus(h);
 }
 /// Unlike GetKeyState this also sees releases that went to another window.
 pub fn primary_down() -> bool {
@@ -428,6 +447,7 @@ unsafe fn ime_cursor(c: HIMC, text: &str) -> usize {
 }
 /// Tell the input method where the caret is, so its candidate window opens next to it.
 pub fn caret(h: isize, x: i32, y: i32, height: i32) {
+    let (h, x, y) = crate::settings_window::client_point(h, x, y);
     unsafe {
         let c = ImmGetContext(hwnd(h));
         if !c.is_invalid() {
@@ -440,6 +460,7 @@ pub fn caret(h: isize, x: i32, y: i32, height: i32) {
 }
 /// Cancel any active input-method composition on this window.
 pub fn cancel_ime(h: isize) {
+    let h = crate::settings_window::capture_target(h);
     unsafe {
         let c = ImmGetContext(hwnd(h));
         if !c.is_invalid() {
