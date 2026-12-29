@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.7 - Smooth Plus by Zn1ght
+
+### English
+
+- Center bar search results over the dock and show alerts at the right edge
+
+### Vietnamese
+
+- Center bar search results over the dock and show alerts at the right edge
+
 ## 1.0.6 - Smooth Plus by Zn1ght
 
 ### English

@@ -366,11 +366,10 @@ impl Overlay {
         if let Some(d) = drag {
             d.preview(&mut places, self.ctx.w);
         }
-        // Short alerts float above the row. They never participate in spacing or drag order.
+        // Short alerts float above the row at the far right edge, so they do not cover the dock.
         if st.home_popup() && panel.is_none() && menu.is_none() && !places.iter().any(|p| p.0 == Island::Pill) {
             let size = views::bar::size(st, &sh, self.ctx, Island::Pill);
-            let fallback = rect(self.ctx.w / 2.0, 0.0, 0.0, 0.0);
-            let anchor = if st.cfg.bar.home_tile.transient == smooth_core::config::Popups::Tray { places.iter().find(|p| p.0 == Island::Status).map_or(fallback, |p| p.1) } else { fallback };
+            let anchor = rect(self.ctx.w, 0.0, 0.0, 0.0);
             places.push((Island::Pill, layout::popover(st, self.ctx, anchor, size)));
         }
         let bottom = st.edge(self.m.id) == Edge::Bottom;
@@ -446,8 +445,17 @@ impl Overlay {
         // What floats: at most one popover, one sheet, one menu, one tooltip.
         let floating = |p: &Option<Panel>, sheet: bool| p.clone().filter(|p| grown.is_none() && in_the_middle(&p.what) == sheet);
         let apps = places.iter().find(|i| i.0 == Island::Apps && st.zoom_on()).map(|i| i.1);
+        let dock = self.bar.iter().map(|(_, s)| (s.rect.x, s.rect.right())).fold(None::<(f32, f32)>, |a, (l, r)| Some(a.map_or((l, r), |(x0, x1)| (x0.min(l), x1.max(r)))));
         let rect_of = |p: &Panel| {
             let s = views::size(st, &sh, cx.ctx, &p.what);
+            // The search results that belong to the bar's own field sit over the whole bar, not the Start button.
+            if st.bar_search && matches!(p.what, What::Start) {
+                if let Some((x0, x1)) = dock {
+                    let w = s.0.min((x1 - x0).max(600.0));
+                    let from = rect((x0 + x1) / 2.0, 0.0, 0.0, 0.0);
+                    return layout::popover(st, cx.ctx, from, (w, s.1));
+                }
+            }
             match &p.what {
                 w if in_the_middle(w) => layout::middle(cx.ctx, s),
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
