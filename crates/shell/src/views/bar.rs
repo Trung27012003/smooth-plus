@@ -42,6 +42,30 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
     pub(super) fn gap(&mut self, w: f32) {
         self.x += w;
     }
+    pub(super) fn mark(&self) -> (usize, usize) {
+        self.ui.as_ref().map_or((0, 0), |ui| (ui.out.spots.len(), ui.out.sprites.len()))
+    }
+    /// Status and native tray cells are painted as independent sprites. Move their hit areas
+    /// and pictures together, while retaining stable spot IDs and the measured row width.
+    pub(super) fn reorder_since(&mut self, (spots, sprites): (usize, usize), order: &[String]) {
+        let Some(ui) = self.ui.as_mut().filter(|_| !order.is_empty()) else { return };
+        let cells: Vec<_> = ui.out.spots.iter().skip(spots).enumerate().map(|(n, spot)| (spots + n, spot.r, smooth_core::tray::dock_rank(order, spot.drag.as_deref()))).collect();
+        let mut sorted = cells.clone();
+        sorted.sort_by_key(|(_, _, rank)| *rank);
+        let Some(mut x) = cells.iter().map(|(_, r, _)| r.x).min_by(f32::total_cmp) else { return };
+        let mut shifts = vec![];
+        for (index, r, _) in sorted {
+            let dx = x - r.x;
+            ui.out.spots[index].r.x = x;
+            shifts.push((r, dx));
+            x += r.w;
+        }
+        for sprite in ui.out.sprites.iter_mut().skip(sprites) {
+            if let Some((_, dx)) = shifts.iter().find(|(r, _)| (r.x..r.right()).contains(&sprite.r.cx())) {
+                sprite.r.x += dx;
+            }
+        }
+    }
     fn text(&mut self, s: &str, size: f32, weight: u16, col: Color) {
         self.sized(s, s, size, weight, col);
     }

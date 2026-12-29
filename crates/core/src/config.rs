@@ -56,10 +56,11 @@ choice!(
 choice!(Gauge { Auto, Text, Ring, Chart, Combined });
 choice!(Rate { Auto, Kilobytes, Megabits });
 choice!(DayLabel { System, Short, Weekday, Iso, None });
-choice!(StatusItem { Weather, Privacy, Keyboard, Language, Network, Volume, Battery, Clock, Bell, Screenshot, TaskManager, Desktop });
+choice!(StatusItem { Overflow, Weather, Privacy, Keyboard, Language, Network, Volume, Battery, Clock, Bell, Screenshot, TaskManager, Desktop });
 impl StatusItem {
     pub fn key(self) -> &'static str {
         match self {
+            StatusItem::Overflow => "overflow",
             StatusItem::Weather => "weather",
             StatusItem::Privacy => "privacy",
             StatusItem::Keyboard => "keyboard",
@@ -670,6 +671,7 @@ pub struct SystemTray {
     pub date: DayLabel,
     pub second_zone: bool,
     pub utc_offset: i8,
+    #[serde(default = "legacy_status_buttons")]
     pub buttons: Vec<StatusItem>,
     /// Status buttons moved off the dock into the hidden-icons panel.
     pub hidden_buttons: Vec<StatusItem>,
@@ -678,9 +680,13 @@ pub struct SystemTray {
     pub columns: usize,
     /// Saved order in the overflow, including apps which are temporarily closed.
     pub order: Vec<String>,
+    /// Shared Dock order for status buttons ("status:...") and pinned notification-icon keys.
+    pub dock_order: Vec<String>,
     pub language: bool,
     pub touch_keyboard: bool,
     pub network: bool,
+    /// Explicitly placed on the Dock instead of the legacy default behind the hidden-icons button.
+    pub network_on_bar: bool,
     pub volume: bool,
     pub battery: bool,
     pub battery_percent: bool,
@@ -696,6 +702,9 @@ impl SystemTray {
     pub fn cell(&self) -> f32 {
         (self.icon_size + self.icon_gap).max(24) as f32
     }
+}
+fn legacy_status_buttons() -> Vec<StatusItem> {
+    StatusItem::ALL.iter().copied().filter(|b| *b != StatusItem::Overflow).collect()
 }
 impl Default for SystemTray {
     fn default() -> Self {
@@ -718,9 +727,11 @@ impl Default for SystemTray {
             chevron: true,
             columns: 6,
             order: vec![],
+            dock_order: vec![],
             language: true,
             touch_keyboard: false,
             network: true,
+            network_on_bar: false,
             volume: true,
             battery: true,
             battery_percent: true,
@@ -1062,6 +1073,7 @@ impl Config {
         tray.utc_offset = tray.utc_offset.clamp(-12, 14);
         let had_task_manager = tray.buttons.contains(&StatusItem::TaskManager);
         let had_screenshot = tray.buttons.contains(&StatusItem::Screenshot);
+        let had_overflow = tray.buttons.contains(&StatusItem::Overflow);
         let mut buttons = vec![];
         for &button in tray.buttons.iter().chain(StatusItem::ALL) {
             if !buttons.contains(&button) {
@@ -1084,15 +1096,20 @@ impl Config {
                 }
             }
         }
+        if !had_overflow {
+            buttons.retain(|b| *b != StatusItem::Overflow);
+            let at = if tray.arrow_last { buttons.len() } else { 0 };
+            buttons.insert(at, StatusItem::Overflow);
+        }
         tray.buttons = buttons;
         let mut hidden = vec![];
         for &button in &tray.hidden_buttons {
-            if tray.buttons.contains(&button) && !hidden.contains(&button) {
+            if button != StatusItem::Overflow && tray.buttons.contains(&button) && !hidden.contains(&button) {
                 hidden.push(button);
             }
         }
         tray.hidden_buttons = hidden;
-        for list in [&mut self.bar.tray_pins, &mut self.tray.order] {
+        for list in [&mut self.bar.tray_pins, &mut self.tray.order, &mut self.tray.dock_order] {
             let mut seen = std::collections::HashSet::new();
             list.retain(|key| !key.is_empty() && seen.insert(key.clone()));
         }

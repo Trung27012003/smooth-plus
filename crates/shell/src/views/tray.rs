@@ -1,5 +1,5 @@
 //! Notification icons on the bar and their standalone, scrollable overflow.
-use super::bar::{net_glyph, Flow};
+use super::bar::Flow;
 use super::quick::tray_icon;
 use crate::state::*;
 use crate::ui::*;
@@ -9,14 +9,9 @@ use smooth_core::i18n::tr;
 const CELL: f32 = 40.0;
 const PAD: f32 = 8.0;
 
-/// The network status button sits behind the chevron with the hidden icons, when that button is there.
-pub(super) fn network_in_panel(st: &State) -> bool {
-    st.cfg.tray.chevron && st.cfg.tray.network && st.cfg.tray.buttons.contains(&StatusItem::Network)
-}
-
-/// Whether there is something behind the chevron: hidden icons, or the network button.
+/// Hidden system buttons keep the overflow reachable even when every native tray icon is pinned.
 pub(super) fn arrow(st: &State, ctx: Ctx) -> bool {
-    st.cfg.tray.chevron && (network_in_panel(st) || !st.tray_icons(ctx.w).overflow.is_empty())
+    st.cfg.tray.chevron && (!super::system_tray::hidden_status(st).is_empty() || !st.tray_icons(ctx.w).overflow.is_empty())
 }
 
 /// The button that opens the hidden icons. It lives at the start of the status box.
@@ -30,6 +25,7 @@ pub(super) fn chevron(f: &mut Flow, st: &State, ctx: Ctx) {
         s.tip = Some(title.into());
         s.detail = icons.overflow.len().to_string();
         s.alt = Act::Open(What::Settings(Page::SystemTray));
+        s.drag = Some(super::system_tray::status_drag(StatusItem::Overflow));
         ui.out.sprites.push(Sprite { key: "overflow".into(), r: at, draw: Drawn::Chevron(st.edge(ctx.monitor) == Edge::Bottom), magnify: false });
     };
     f.add(32.0, draw);
@@ -63,7 +59,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
 }
 
 pub(crate) fn count(st: &State, ctx: Ctx) -> usize {
-    st.tray_icons(ctx.w).overflow.len() + usize::from(network_in_panel(st)) + super::system_tray::hidden_status(st).len()
+    st.tray_icons(ctx.w).overflow.len() + super::system_tray::hidden_status(st).len()
 }
 
 fn grid(st: &State, ctx: Ctx) -> (usize, f32) {
@@ -90,26 +86,12 @@ pub fn draw(ui: &mut Ui) {
     }
 }
 
-/// The network status button, drawn like a tray icon inside the hidden icons panel.
-fn network_cell(ui: &mut Ui, q: smooth_core::Rect) {
-    let st = ui.st;
-    let name = if st.net.name.is_empty() { tr("Not connected").to_owned() } else { st.net.name.clone() };
-    let label = if st.net.wireless { "Wi-Fi".to_owned() } else { tr("Network").to_owned() };
-    let tip = format!("{label} \u{00b7} {name}");
-    let s = ui.spot(q, &tip, 11.0, Act::Toggle(What::Quick(Quick::Main)));
-    s.alt = Act::Open(What::Menu(Menu::Network));
-    s.tip = Some(tip);
-    s.detail = name;
-    ui.p.icon(net_glyph(st), q.center(18.0, 18.0), 16.0, if st.net.online { ui.c.text } else { ui.c.dim });
-}
-
 pub fn body(ui: &mut Ui) {
     let mut a = ui.p.area();
     let (columns, _) = grid(ui.st, ui.ctx);
     let overflow = ui.st.tray_icons(ui.ctx.w).overflow.clone();
     let hidden = super::system_tray::hidden_status(ui.st);
-    let net = network_in_panel(ui.st);
-    let total = overflow.len() + usize::from(net) + hidden.len();
+    let total = overflow.len() + hidden.len();
     let mut k = 0;
     while k < total {
         let row = a.cut_top(CELL);
@@ -119,10 +101,8 @@ pub fn body(ui: &mut Ui) {
             }
             if k < overflow.len() {
                 tray_icon(ui, overflow[k], cell.center(38.0, 38.0));
-            } else if net && k == overflow.len() {
-                network_cell(ui, cell.center(38.0, 38.0));
             } else {
-                let at = k - overflow.len() - usize::from(net);
+                let at = k - overflow.len();
                 super::system_tray::status_cell(ui, hidden[at], cell.center(38.0, 38.0));
             }
             k += 1;

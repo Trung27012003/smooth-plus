@@ -30,6 +30,7 @@ pub(crate) fn status_from_drag(key: &str) -> Option<StatusItem> {
 pub(super) fn status_avail(st: &State, item: StatusItem) -> bool {
     let cfg = &st.cfg.tray;
     match item {
+        StatusItem::Overflow => false,
         StatusItem::Weather => st.weather.is_some(),
         StatusItem::Privacy => cfg.privacy && [&st.in_use.microphone, &st.in_use.camera, &st.in_use.location].iter().any(|v| !v.is_empty()),
         StatusItem::Keyboard => cfg.touch_keyboard,
@@ -46,14 +47,19 @@ pub(super) fn status_avail(st: &State, item: StatusItem) -> bool {
 }
 
 pub(super) fn hidden_status(st: &State) -> Vec<StatusItem> {
-    st.cfg.tray.hidden_buttons.iter().copied().filter(|&item| status_avail(st, item)).collect()
+    let mut hidden = st.cfg.tray.hidden_buttons.clone();
+    if smooth_core::tray::status_hidden(&st.cfg, StatusItem::Network) && !hidden.contains(&StatusItem::Network) {
+        hidden.push(StatusItem::Network);
+    }
+    hidden.into_iter().filter(|&item| status_avail(st, item)).collect()
 }
 
 /// A hidden system button shown in the hidden-icons panel, with the same click and drag as on the bar.
-pub(super) fn status_cell(ui: &mut Ui, item: StatusItem, q: Rect) {
+pub(crate) fn status_cell(ui: &mut Ui, item: StatusItem, q: Rect) {
     let st = ui.st;
     let quick = || Act::Toggle(What::Quick(Quick::Main));
     let (name, detail, act, menu): (&str, String, Act, Menu) = match item {
+        StatusItem::Overflow => (tr("Hidden icons"), String::new(), Act::Toggle(What::Overflow), Menu::Bar),
         StatusItem::Weather => (tr("Weather"), st.weather.as_ref().map(|w| degrees(st, w.temp)).unwrap_or_default(), Act::Toggle(What::Weather), Menu::Bar),
         StatusItem::Privacy => (tr("Privacy indicators"), String::new(), quick(), Menu::Bar),
         StatusItem::Keyboard => (tr("Touch keyboard"), String::new(), Act::TouchKeyboard, Menu::Bar),
@@ -87,6 +93,7 @@ pub(super) fn status_cell(ui: &mut Ui, item: StatusItem, q: Rect) {
     s.drag = Some(status_drag(item));
     let c = ui.c;
     match item {
+        StatusItem::Overflow => ui.p.icon(g::UP, q, 15.0, c.text),
         StatusItem::Weather => {
             if let Some(w) = st.weather.as_ref() {
                 ui.center(sky_glyph(w.sky, w.day), q, 14.0, 400, c.text);
@@ -217,6 +224,7 @@ fn clock(f: &mut Flow, st: &State, compact: bool) {
 }
 
 pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
+    let mark = f.mark();
     let cfg = &st.cfg.tray;
     let compact = ctx.w < 900.0;
     let small = ctx.w < 660.0;
@@ -224,14 +232,21 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
     let quick = || Act::Toggle(What::Quick(Quick::Main));
     f.gap(6.0);
     let battery = st.battery.as_ref().filter(|_| cfg.battery);
-    // The hidden-icons button opens the box, ahead of the status buttons (unless Arrow position is Right).
     let arrow = super::tray::arrow(st, ctx);
-    if arrow && !cfg.arrow_last {
-        super::tray::chevron(f, st, ctx);
-    }
+    let mut pins = false;
     for &item in &cfg.buttons {
-        if cfg.hidden_buttons.contains(&item) {
+        if smooth_core::tray::status_hidden(&st.cfg, item) {
             continue;
+        }
+        if item == StatusItem::Overflow {
+            if arrow {
+                super::tray::chevron(f, st, ctx);
+            }
+            continue;
+        }
+        if item == StatusItem::TaskManager && !pins {
+            super::tray::pins(f, st, ctx);
+            pins = true;
         }
         if let Some(w) = st.weather.as_ref().filter(|_| item == StatusItem::Weather && !compact) {
             let temp = degrees(st, w.temp);
@@ -282,9 +297,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 content(ui, r, parts);
             });
         }
-        // The network button lives in the hidden-icons panel behind the chevron. Only without that
-        // panel (chevron turned off) does it stay on the bar.
-        if item == StatusItem::Network && cfg.network && !super::tray::network_in_panel(st) {
+        if item == StatusItem::Network && cfg.network {
             f.add(cell, |ui, r| {
                 let name = if st.net.name.is_empty() { tr("Not connected") } else { &st.net.name };
                 let label = if st.net.wireless { "Wi-Fi" } else { tr("Network") };
@@ -300,6 +313,7 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 let detail = device.map_or_else(|| level.clone(), |d| format!("{} · {level}", d.name));
                 let (s, r) = button(ui, r, tr("Volume"), &detail, quick(), Menu::Volume);
                 s.drag = Some(status_drag(StatusItem::Volume));
+                s.tip = Some(format!("{detail}\n{}", tr("Drag to move; Ctrl + drag adjusts volume")));
                 glyph(ui, r, volume_glyph(st), 16.0, if st.sound.muted { ui.c.dim } else { ui.c.text });
             });
         }
@@ -351,30 +365,26 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 glyph(ui, r, g::PICTURE, 16.0, ui.c.text);
             });
         }
-        if matches!(item, StatusItem::TaskManager | StatusItem::Desktop) {
-            continue;
+        if item == StatusItem::TaskManager {
+            f.add(cell, |ui, r| {
+                let (s, r) = button(ui, r, tr("Task Manager"), "", Act::Url("taskmgr.exe".into()), Menu::Bar);
+                s.drag = Some(status_drag(StatusItem::TaskManager));
+                glyph(ui, r, g::TASK_MANAGER, 16.0, ui.c.text);
+            });
+        }
+        if item == StatusItem::Desktop && cfg.show_desktop {
+            f.add(cell + 2.0, |ui, r| {
+                let (s, r) = button(ui, r, tr("Show desktop"), "", Act::Desktop, Menu::Bar);
+                s.drag = Some(status_drag(StatusItem::Desktop));
+                glyph(ui, r, g::HOME, 16.0, ui.c.text);
+            });
         }
     }
-    // Pinned tray icons share this box, then Task Manager, with a Home button at the end.
-    super::tray::pins(f, st, ctx);
-    if arrow && cfg.arrow_last {
-        super::tray::chevron(f, st, ctx);
-    }
-    if !cfg.hidden_buttons.contains(&StatusItem::TaskManager) {
-        f.add(cell, |ui, r| {
-            let (s, r) = button(ui, r, tr("Task Manager"), "", Act::Url("taskmgr.exe".into()), Menu::Bar);
-            s.drag = Some(status_drag(StatusItem::TaskManager));
-            glyph(ui, r, g::TASK_MANAGER, 16.0, ui.c.text);
-        });
-    }
-    if cfg.show_desktop && !cfg.hidden_buttons.contains(&StatusItem::Desktop) {
-        f.add(cell + 2.0, |ui, r| {
-            let (s, r) = button(ui, r, tr("Show desktop"), "", Act::Desktop, Menu::Bar);
-            s.drag = Some(status_drag(StatusItem::Desktop));
-            glyph(ui, r, g::HOME, 16.0, ui.c.text);
-        });
+    if !pins {
+        super::tray::pins(f, st, ctx);
     }
     f.gap(6.0);
+    f.reorder_since(mark, &cfg.dock_order);
 }
 
 #[test]

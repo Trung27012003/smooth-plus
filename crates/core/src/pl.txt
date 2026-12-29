@@ -112,6 +112,7 @@ No output = Brak wyjścia
 Power = Zasilanie
 Brightness = Jasność
 Volume = Głośność
+Drag to move; Ctrl + drag adjusts volume = Przeciągnij, aby przenieść; Ctrl i przeciągnięcie zmienia głośność
 Volume mixer = Mikser głośności
 Quiet = Cisza
 Dark = Ciemny

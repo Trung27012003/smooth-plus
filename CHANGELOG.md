@@ -1,5 +1,31 @@
 # Changes
 
+## 1.0.38 - Smooth Plus by Zn1ght
+
+### English
+
+- Share one saved Dock order between pinned application tray icons and system buttons. Tailscale and other icons dragged out of hidden icons can now move left/right across system icons, not just within the application-icon group.
+- Move the rendered icon and its hit area together; preserve offline apps' positions and keep Settings order controls consistent.
+
+### Vietnamese
+
+- Dùng chung thứ tự Dock cho icon ứng dụng đã ghim và icon hệ thống. Tailscale và các icon kéo từ icon ẩn ra có thể đổi vị trí trái/phải xen giữa icon hệ thống, không còn bị giữ trong nhóm riêng.
+- Di chuyển hình icon cùng vùng bấm, giữ vị trí khi ứng dụng tạm đóng và đồng bộ với chỉnh thứ tự trong Cài đặt.
+
+## 1.0.37 - Smooth Plus by Zn1ght
+
+### English
+
+- Let Volume move into hidden icons and Network move onto the Dock, with saved placement and drag previews.
+- Reorder system buttons freely, including notifications, screenshot, hidden icons, Task Manager and Home. Respect their saved order instead of forcing the final buttons to the end.
+- Preserve legacy hidden-icon placement; keep Ctrl + horizontal drag for volume adjustment and prevent accidental volume/mute changes when moving the button.
+
+### Vietnamese
+
+- Cho kéo Loa vào icon ẩn, kéo Mạng ra Dock, có hình icon đi theo chuột và lưu vị trí.
+- Cho kéo đổi thứ tự các nút hệ thống, gồm chuông, chụp màn hình, icon ẩn, Task Manager và Home; không ép các nút cuối về vị trí cố định.
+- Giữ vị trí cũ khi nâng cấp; Ctrl + kéo ngang vẫn chỉnh âm lượng, tránh làm thay đổi âm lượng/tắt tiếng khi kéo di chuyển icon.
+
 ## 1.0.36 - Smooth Plus by Zn1ght
 
 ### English

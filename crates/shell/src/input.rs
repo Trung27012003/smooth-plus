@@ -45,6 +45,8 @@ pub enum Grab {
         x: f32,
         y: f32,
         start: f32,
+        muted: bool,
+        adjust_only: bool,
         moved: bool,
     },
     Text(Field, Slot),
@@ -61,6 +63,7 @@ pub enum Grab {
     Tray {
         key: String,
         opened: bool,
+        picture: Option<std::rc::Rc<smooth_compose::Bitmap>>,
     },
     /// A window hanging on the pointer by its picture.
     Window,
@@ -70,7 +73,7 @@ pub enum Grab {
 const APP_DRAG: f32 = 5.0;
 const ISLAND_DRAG: f32 = 9.0;
 /// Sideways travel on the volume button: a few pixels before it counts as a drag, and the full range in pixels.
-const VOLUME_DRAG_START: f32 = 4.0;
+const VOLUME_DRAG_START: f32 = 16.0;
 const VOLUME_DRAG_RANGE: f32 = 200.0;
 const TAKE_DRAG: f32 = 6.0;
 /// A click on a preview may be a hurried one.
@@ -158,16 +161,16 @@ impl App {
                         self.hide_tip();
                         self.grab = Grab::App { id: key, win: h, initial: self.st.order.clone(), from_menu: true };
                     }
-                    (Slot::Bar(Island::Status) | Slot::Pop, Some(key)) if far > APP_DRAG => {
+                    (Slot::Bar(Island::Status | Island::Tray) | Slot::Pop, Some(key)) if far > APP_DRAG => {
                         let (slot, place) = (*slot, *place);
                         self.hide_tip();
                         self.squeeze(n, slot, false);
                         self.feel(n, slot, place, None);
-                        let opened = slot == Slot::Bar(Island::Status) && self.panel() != Some(&What::Overflow);
+                        let opened = matches!(slot, Slot::Bar(Island::Status | Island::Tray)) && self.panel() != Some(&What::Overflow);
                         if opened {
                             self.open(What::Overflow, Some(self.screens[n].m.id), None);
                         }
-                        self.grab = Grab::Tray { key, opened };
+                        self.grab = Grab::Tray { key, opened, picture: None };
                         self.drag_tray(n, x, y);
                     }
                     (Slot::Bar(Island::Apps), Some(key)) if far > APP_DRAG => {
@@ -225,22 +228,34 @@ impl App {
                 self.slide(&s, r, thick, x);
             }
             Grab::Volume { .. } => {
-                let (win, px, py, start, moved) = match &self.grab {
-                    Grab::Volume { win, x, y, start, moved, .. } => (*win, *x, *y, *start, *moved),
+                let (win, slot, place, px, py, start, muted, adjust_only, moved) = match &self.grab {
+                    Grab::Volume { win, slot, place, x, y, start, muted, adjust_only, moved } => (*win, *slot, *place, *x, *y, *start, *muted, *adjust_only, *moved),
                     _ => return,
                 };
                 if win != h {
                     return;
                 }
                 let (dx, dy) = (x - px, y - py);
-                // Dragging straight up moves the volume button into the hidden-icons panel; sideways still sets volume.
-                if !moved && dy < -14.0 && dy.abs() > dx.abs() {
+                let over_target = self.screens[n].hit(&self.st, x, y).is_some_and(|(slot, place)| {
+                    slot == Slot::Pop && self.panel() == Some(&What::Overflow)
+                        || place
+                            .and_then(|p| self.screens[n].spot(slot, p))
+                            .and_then(|(s, _)| s.drag.as_deref())
+                            .and_then(crate::views::system_tray::status_from_drag)
+                            .is_some_and(|item| item != smooth_core::config::StatusItem::Volume)
+                });
+                if volume_moves_icon(dx, dy, self.st.edge(self.screens[n].m.id), over_target, adjust_only) {
+                    // Moving a button must not leave behind an accidental volume/mute change.
+                    self.restore_drag_volume(start, muted);
                     self.hide_tip();
+                    self.squeeze(n, slot, false);
+                    self.feel(n, slot, place, None);
                     let key = crate::views::system_tray::status_drag(smooth_core::config::StatusItem::Volume);
-                    if self.panel() != Some(&What::Overflow) {
+                    let opened = self.panel() != Some(&What::Overflow);
+                    if opened {
                         self.open(What::Overflow, Some(self.screens[n].m.id), None);
                     }
-                    self.grab = Grab::Tray { key, opened: true };
+                    self.grab = Grab::Tray { key, opened, picture: None };
                     self.drag_tray(n, x, y);
                     return;
                 }
@@ -596,7 +611,7 @@ impl App {
             (_, Button::Left) if slot == Slot::Bar(Island::Status) && matches!(spot.alt, Act::Open(What::Menu(Menu::Volume))) => {
                 self.squeeze(n, slot, true);
                 self.feel(n, slot, place, Some((x, y)));
-                Grab::Volume { win: h, slot, place, x, y, start: self.st.sound.volume, moved: false }
+                Grab::Volume { win: h, slot, place, x, y, start: self.st.sound.volume, muted: self.st.sound.muted, adjust_only: win::held(VK_CONTROL), moved: false }
             }
             (Act::Slide(s), Button::Left) => {
                 self.set_field(None);
@@ -750,7 +765,7 @@ impl App {
                     self.act(Act::Desktop, At { monitor, slot: Slot::Bar(Island::Status), from, x, y });
                 }
             }
-            Grab::Tray { key, opened } => {
+            Grab::Tray { key, opened, .. } => {
                 if button == Button::Left {
                     self.drop_tray(n, x, y, &key);
                 }
@@ -880,18 +895,49 @@ impl App {
     }
 
     fn drag_tray(&mut self, n: usize, x: f32, y: f32) {
-        let Grab::Tray { key, .. } = &self.grab else { return };
-        if crate::views::system_tray::status_from_drag(key).is_none() {
-            if let Some(i) = self.st.tray.iter().position(|t| t.pin_key == *key && t.available()) {
-                if let Some(bitmap) = self.st.icon(&format!("tray:{i}")) {
-                    for s in &mut self.screens {
-                        let _ = s.hold(self.motion, &bitmap, (24.0, 24.0), self.last, 0.0);
-                    }
-                }
+        let Grab::Tray { key, picture, .. } = &self.grab else { return };
+        let bitmap = picture.clone().or_else(|| {
+            if let Some(item) = crate::views::system_tray::status_from_drag(key) {
+                let screen = &self.screens[n];
+                let scale = screen.scale;
+                let side = (24.0 * scale).round().max(1.0) as u32;
+                let pixels = self
+                    .gfx
+                    .offscreen(side, side, scale, |p| {
+                        let area = p.area();
+                        let mut ui = crate::ui::Ui::new(p, &self.st, screen.ctx);
+                        crate::views::system_tray::status_cell(&mut ui, item, area);
+                    })
+                    .ok()?;
+                Some(smooth_compose::Bitmap::new(side, side, pixels))
+            } else {
+                let i = self.st.tray.iter().position(|t| t.pin_key == *key && t.available())?;
+                self.st.icon(&format!("tray:{i}"))
+            }
+        });
+        if let Some(bitmap) = bitmap {
+            if let Grab::Tray { picture, .. } = &mut self.grab {
+                *picture = Some(bitmap.clone());
+            }
+            for s in &mut self.screens {
+                let _ = s.hold(self.motion, &bitmap, (24.0, 24.0), self.last, 0.0);
             }
         }
         self.point(n, Some((x, y)));
         self.hide_tip();
+    }
+
+    fn restore_drag_volume(&mut self, volume: f32, muted: bool) {
+        if self.st.sound.volume != volume {
+            self.st.sound.volume = volume;
+            let _ = self.to.audio.send(audio::Cmd::Volume(volume));
+        }
+        if self.st.sound.muted != muted {
+            self.st.sound.muted = muted;
+            let _ = self.to.audio.send(audio::Cmd::ToggleMute);
+        }
+        self.st.volume_until = None;
+        self.dirty |= topic::SOUND | topic::PILL;
     }
 
     fn end_tray_drag(&mut self, opened: bool) {
@@ -913,6 +959,22 @@ impl App {
         let Some(screen) = self.screen(util::monitor_at(px, py)) else { return };
         let (x, y) = screen.point(px - screen.m.x, py - screen.m.y);
         let hit = screen.hit(&self.st, x, y);
+        let mut row: Vec<_> = [Island::Status, Island::Tray].into_iter().filter_map(|i| screen.surface(Slot::Bar(i))).flat_map(|surface| {
+            surface.page.out.spots.iter().filter_map(|spot| Some((spot.drag.clone()?, spot.r.offset(surface.rect.x, surface.rect.y))))
+        }).collect();
+        row.sort_by(|a, b| a.1.x.total_cmp(&b.1.x));
+        let mut dock_live = vec![];
+        for (key, _) in &row {
+            if !dock_live.contains(key) {
+                dock_live.push(key.clone());
+            }
+        }
+        let dock_target = match hit {
+            Some((slot @ Slot::Bar(Island::Status | Island::Tray), Some(place))) => screen.spot(slot, place)
+                .and_then(|(spot, r)| Some((spot.drag.clone()?, x > r.cx()))),
+            _ => None,
+        }.or_else(|| row.iter().find(|(_, r)| x < r.cx()).map(|(key, _)| (key.clone(), false))
+            .or_else(|| row.last().map(|(key, _)| (key.clone(), true))));
         let on_bar = match self.st.edge(screen.ctx.monitor) {
             smooth_core::config::Edge::Top => (0.0..crate::layout::strip(&self.st, screen.ctx)).contains(&y),
             smooth_core::config::Edge::Bottom => (screen.ctx.h - crate::layout::strip(&self.st, screen.ctx)..screen.ctx.h).contains(&y),
@@ -931,23 +993,9 @@ impl App {
                 _ => None,
             };
             self.set(|cfg| {
-                let t = &mut cfg.tray;
-                if into_panel {
-                    t.hidden_buttons.retain(|b| *b != item);
-                    let pos = target
-                        .filter(|(other, _)| *other != item)
-                        .and_then(|(other, after)| t.hidden_buttons.iter().position(|b| *b == other).map(|i| i + usize::from(after)))
-                        .unwrap_or(t.hidden_buttons.len());
-                    t.hidden_buttons.insert(pos.min(t.hidden_buttons.len()), item);
-                } else {
-                    t.hidden_buttons.retain(|b| *b != item);
-                    if let Some((other, after)) = target.filter(|(other, _)| *other != item) {
-                        if let Some(at) = t.buttons.iter().position(|b| *b == other) {
-                            t.buttons.retain(|b| *b != item);
-                            let at = at.min(t.buttons.len());
-                            t.buttons.insert((at + usize::from(after)).min(t.buttons.len()), item);
-                        }
-                    }
+                smooth_core::tray::place_status(cfg, item, into_panel, target);
+                if !into_panel {
+                    smooth_core::tray::place_dock(cfg, key, &dock_live, dock_target.as_ref().map(|(key, after)| (key.as_str(), *after)));
                 }
             });
             return;
@@ -974,7 +1022,12 @@ impl App {
                 before = live.first();
             }
         }
-        self.set(|cfg| smooth_core::tray::place(cfg, key, pinned, &live, before.map(String::as_str)));
+        self.set(|cfg| {
+            smooth_core::tray::place(cfg, key, pinned, &live, before.map(String::as_str));
+            if pinned {
+                smooth_core::tray::place_dock(cfg, key, &dock_live, dock_target.as_ref().map(|(key, after)| (key.as_str(), *after)));
+            }
+        });
     }
 
     fn drag_app(&mut self, n: usize, x: f32) {
@@ -1845,6 +1898,26 @@ impl App {
         self.shown.picker = Some(Panel { what: What::Tip(text), monitor: id, from: rect(ux + side - 20.0, uy + 10.0, 40.0, 20.0) });
         self.dirty |= topic::VIEW;
     }
+}
+
+fn volume_moves_icon(dx: f32, dy: f32, edge: smooth_core::config::Edge, over_target: bool, adjust_only: bool) -> bool {
+    if adjust_only || dx.hypot(dy) <= APP_DRAG {
+        return false;
+    }
+    let inward = if edge == smooth_core::config::Edge::Bottom { -dy } else { dy };
+    over_target || inward > 14.0 && dy.abs() > dx.abs() * 0.5
+}
+
+#[test]
+fn volume_can_move_to_neighbors_or_towards_overflow_without_losing_ctrl_adjustment() {
+    use smooth_core::config::Edge;
+    assert!(volume_moves_icon(-30.0, 0.0, Edge::Bottom, true, false));
+    assert!(volume_moves_icon(30.0, 0.0, Edge::Bottom, true, false));
+    assert!(volume_moves_icon(8.0, -30.0, Edge::Bottom, false, false));
+    assert!(volume_moves_icon(8.0, 30.0, Edge::Top, false, false));
+    assert!(!volume_moves_icon(30.0, 0.0, Edge::Bottom, false, false));
+    assert!(!volume_moves_icon(1.0, 1.0, Edge::Bottom, true, false));
+    assert!(!volume_moves_icon(-30.0, -30.0, Edge::Bottom, true, true));
 }
 
 fn first_tray<'a>(mut spots: impl Iterator<Item = (Place, &'a Act)>) -> Option<Place> {
