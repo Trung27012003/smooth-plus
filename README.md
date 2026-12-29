@@ -12,9 +12,16 @@ written in Rust, drawn by the compositor that Windows itself uses. No browser en
 
 ## Smooth Plus by Zn1ght (English first)
 
-Smooth Plus by **Zn1ght** is a community modification of [Smooth by fursonek](https://github.com/fursonek/smooth) (with the earlier community changes from `100dayvibecoding/smooth-pro`). It keeps the original project’s native Windows shell approach and extends it with additional Taskbar layout, Home, appearance, widget, tray, browser-profile, folder, preset, context-rule and MSI installation controls.
+Smooth Plus by **Zn1ght** is a community modification of [Smooth by fursonek](https://github.com/fursonek/smooth). It keeps the original project’s native Windows shell approach and extends it with additional Taskbar layout, Home, appearance, widget, tray, browser-profile, folder, preset, context-rule and MSI installation controls.
 
-**What this fork adds (1.0.19):**
+### What's new in 1.0.24
+
+- Minimized windows keep their saved preview when Chrome or another app gives Windows only an icon. That icon no longer covers the cached picture.
+- Newly discovered and restored windows are captured immediately, so previews are ready sooner.
+- Preview snapshots are kept across Smooth Plus restarts. If a window was already minimized before any picture was saved, open it once to let Smooth Plus capture it.
+- The dock clock shows seconds by default, including after upgrading an older settings file. You can turn them off under *Settings → System tray → Show seconds*.
+
+**Features in this fork:**
 - **Dock:** the status box and hidden-icons button are merged into one dock, with Home and Task Manager buttons; every icon can be dragged between the dock and the hidden-icons panel. New defaults: divided dark dock, hidden Home tile, hidden optional widgets and auto-hide.
 - **Auto-hide:** the dock rises when the pointer touches the bottom edge over a maximised window or a movie, gives the edge to full-screen games, and retracts as soon as the pointer moves into another window near the edge — so it no longer sits over text boxes such as Zalo’s message box.
 - **Search on the dock:** a search box right of Start; type directly into it, toggle it on or off in *Settings → Taskbar*. Typing with the Windows Vietnamese Telex IME works inline with live app suggestions; results are centred over the dock.
@@ -29,13 +36,20 @@ Smooth Plus by **Zn1ght** is a community modification of [Smooth by fursonek](ht
 **Author and maintainer:** Zn1ght
 **Repository:** [github.com/Z-n1ght/smooth-plus](https://github.com/Z-n1ght/smooth-plus)
 **Upstream source:** [github.com/fursonek/smooth](https://github.com/fursonek/smooth)
-**Modified project:** Smooth Plus by Zn1ght, released under the applicable terms of the upstream GPL-3.0 project. Credit also goes to the earlier community fork `100dayvibecoding/smooth-pro`.
+**Modified project:** Smooth Plus by Zn1ght, released under the applicable terms of the upstream GPL-3.0 project.
 
 ### Tiếng Việt
 
-Smooth Plus by **Zn1ght** là bản mod cộng đồng dựa trên [Smooth của fursonek](https://github.com/fursonek/smooth) (kế thừa các thay đổi cộng đồng trước đó từ `100dayvibecoding/smooth-pro`). Dự án giữ hướng tiếp cận native Windows của bản gốc và mở rộng các tùy chọn Taskbar, Home, giao diện, widget, system tray, profile trình duyệt, folder icon, preset, context rule và cài đặt MSI.
+Smooth Plus by **Zn1ght** là bản mod cộng đồng dựa trên [Smooth của fursonek](https://github.com/fursonek/smooth). Dự án giữ hướng tiếp cận native Windows của bản gốc và mở rộng các tùy chọn Taskbar, Home, giao diện, widget, system tray, profile trình duyệt, folder icon, preset, context rule và cài đặt MSI.
 
-**Những gì bản này thêm và sửa (1.0.19):**
+#### Điểm mới trong 1.0.24
+
+- Cửa sổ thu nhỏ giữ ảnh xem trước đã lưu khi Chrome hoặc app khác chỉ trả về icon cho Windows. Icon không còn che mất ảnh cửa sổ.
+- Chụp ảnh ngay khi phát hiện cửa sổ mới hoặc vừa khôi phục để có ảnh xem trước sớm hơn.
+- Ảnh xem trước được giữ lại khi khởi động lại Smooth Plus. Nếu cửa sổ đã thu nhỏ mà chưa có ảnh lưu, mở cửa sổ đó lên một lần để Smooth Plus chụp lại.
+- Đồng hồ trên dock mặc định hiện giây, kể cả khi nâng cấp từ file cấu hình cũ. Có thể tắt trong *Cài đặt → System tray → Hiện giây*.
+
+**Các tính năng của bản mod:**
 - **Dock:** gộp hộp trạng thái và nút icon ẩn thành một dock, thêm nút Home và Task Manager; mọi icon kéo thả được giữa dock và bảng icon ẩn. Mặc định mới: dock chia ô nền tối, ẩn ô Home, ẩn bớt widget và tự ẩn.
 - **Tự ẩn thông minh:** dock trồi lên khi con trỏ chạm mép dưới lúc xem phim hoặc cửa sổ maximize, nhường mép cho game full-screen, và tự thu lại ngay khi con trỏ rời dock vào cửa sổ khác ở gần mép dưới — không còn nằm che ô soạn tin nhắn Zalo hay các ô nhập liệu.
 - **Tìm kiếm trên dock:** ô tìm kiếm ngay bên phải Start, gõ trực tiếp vào đó và bật/tắt trong *Cài đặt → Taskbar*. Gõ tiếng Việt bằng bộ gõ Telex (IME) hiện chữ đang ghép và gợi ý app ngay; kết quả căn giữa trên dock.
@@ -50,7 +64,7 @@ Smooth Plus by **Zn1ght** là bản mod cộng đồng dựa trên [Smooth của
 **Tác giả và maintainer:** Zn1ght
 **Kho mã nguồn:** [github.com/Z-n1ght/smooth-plus](https://github.com/Z-n1ght/smooth-plus)
 **Nguồn upstream:** [github.com/fursonek/smooth](https://github.com/fursonek/smooth)
-**Tên dự án hiện tại:** Smooth Plus by Zn1ght. Ghi nhận thêm các đóng góp cộng đồng trước đó từ `100dayvibecoding/smooth-pro`.
+**Tên dự án hiện tại:** Smooth Plus by Zn1ght.
 
 ## What it does
 
@@ -66,7 +80,9 @@ Manager and the screenshot button into one glass box. Drag any icon between the 
 drag the volume button sideways to change the volume. Pointing at a button nudges only that button up; pressing it gives
 way on its own instead of sinking the whole box.
 
-**Window previews.** Hovering an app on the dock shows live thumbnails of its windows, with a close button on each. Point at
+**Window previews.** Hovering an app on the dock shows live thumbnails of its visible windows and saved pictures of minimized
+windows, with a close button on each. A minimized app's icon cannot cover its saved picture. If no snapshot has been saved yet,
+open the window once so Smooth Plus can capture it. Point at
 a thumbnail to switch straight to that window; moving across the previews switches between the windows while the cards stay
 in the same places. Drag a preview to move the window there (also to another screen); <kbd>Esc</kbd> puts it back. Hovering
 a player's preview also shows previous, play/pause and next controls when Smooth Plus can match the app to a single media
@@ -308,6 +324,6 @@ The film and the banner above are code too: see [`film`](film).
 The program is free software under the [GNU GPL, version 3](LICENSE). `motion`, `shapes` and `compose` can be used in anything, under
 MIT or Apache 2.0. Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0.
 
-Smooth Plus by Zn1ght is a community modification of [Smooth by fursonek](https://github.com/fursonek/smooth), with earlier
-community changes from `100dayvibecoding/smooth-pro`. It is an independent project, not affiliated with or endorsed by
+Smooth Plus by Zn1ght is a community modification of [Smooth by fursonek](https://github.com/fursonek/smooth).
+It is an independent project, not affiliated with or endorsed by
 Microsoft. Windows is a trademark of Microsoft.

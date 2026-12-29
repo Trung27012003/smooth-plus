@@ -260,19 +260,17 @@
 - Dock tự ẩn: trồi lên khi con trỏ chạm mép dưới lúc xem phim hoặc khi cửa sổ maximize, và nhường mép cho game full-screen.
 - Sửa phím tắt Windows (Ctrl+Esc mở Start, Win+Ctrl+V mở trang âm thanh) và không còn mở nhầm Start khi nhả phím Win sau phím khác.
 
-## 1.0.0 — Smooth Plus (by 100dayvibecoding)
+## 1.0.0 — Smooth Plus
 
 ### English
 
 - Rebranded the modified project as **Smooth Plus** and moved the release version to `1.0.0`.
 - Documented the upstream source at [fursonek/smooth](https://github.com/fursonek/smooth).
-- Added maintainer attribution for **100dayvibecoding** and [@100dayvibecoding](https://www.tiktok.com/@100dayvibecoding).
 
 ### Tiếng Việt
 
 - Đổi thương hiệu bản mod thành **Smooth Plus** và chuyển phiên bản sang `1.0.0`.
 - Ghi rõ nguồn upstream là [fursonek/smooth](https://github.com/fursonek/smooth).
-- Thêm thông tin maintainer **100dayvibecoding** và kênh [@100dayvibecoding](https://www.tiktok.com/@100dayvibecoding).
 
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.

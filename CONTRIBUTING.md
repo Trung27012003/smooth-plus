@@ -1,6 +1,6 @@
 # Contributing to Smooth Plus
 
-Start with [docs/DESIGN.md](docs/DESIGN.md) for Smooth Plus by Zn1ght. The project is modified from [fursonek/smooth](https://github.com/fursonek/smooth) (and the earlier community fork `100dayvibecoding/smooth-pro`), maintained by **Zn1ght** at [github.com/Z-n1ght/smooth-plus](https://github.com/Z-n1ght/smooth-plus).
+Start with [docs/DESIGN.md](docs/DESIGN.md) for Smooth Plus by Zn1ght. The project is modified from [fursonek/smooth](https://github.com/fursonek/smooth), maintained by **Zn1ght** at [github.com/Z-n1ght/smooth-plus](https://github.com/Z-n1ght/smooth-plus).
 
 The design document is short and says which rules must hold.
 
