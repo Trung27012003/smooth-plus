@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.17 - Smooth Plus by Zn1ght
+
+### English
+
+- Keep the window previews in fixed places while pointing across them instead of reordering them after every switch
+
+### Vietnamese
+
+- Giữ các ảnh xem trước cửa sổ cố định một chỗ khi rê chuột qua lại, không xếp lại thứ tự sau mỗi lần chuyển
+
 ## 1.0.16 - Smooth Plus by Zn1ght
 
 ### English

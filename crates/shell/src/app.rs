@@ -1822,10 +1822,24 @@ impl App {
     }
     /// Open by pointing: no keyboard, and it leaves with the pointer.
     pub fn open_soft(&mut self, what: What, monitor: isize, from: Rect) {
+        if let What::Windows(id) = &what {
+            self.remember_windows(id, monitor);
+        }
         self.shown.panel = Some(Panel { what, monitor, from });
         self.shown.tip = None;
         self.soft = true;
         self.dirty |= topic::VIEW;
+    }
+    /// Keep each app's window previews in the same places: drop closed windows and add new ones at the end.
+    fn remember_windows(&mut self, id: &str, monitor: isize) {
+        let current: Vec<isize> = self.st.windows_on(id, monitor).iter().map(|w| w.hwnd).collect();
+        let order = self.st.preview_order.entry(id.to_string()).or_default();
+        order.retain(|h| current.contains(h));
+        for h in current {
+            if !order.contains(&h) {
+                order.push(h);
+            }
+        }
     }
     /// Have ready what a panel is going to show.
     fn prepare(&mut self, w: &What) {
@@ -1846,6 +1860,7 @@ impl App {
                 }
             }
             What::Clips => self.open_clips(),
+            What::Windows(id) => self.remember_windows(id, self.st.monitor),
             What::Overflow => tray::refresh(),
             What::Keyboard => self.refresh_keyboard(true),
             What::Calendar | What::Home => {

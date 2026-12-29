@@ -412,6 +412,8 @@ pub struct State {
     pub wins: Vec<os::wins::Win>,
     /// Window → app id.
     pub owner: HashMap<isize, String>,
+    /// The fixed order of each app's window previews, so switching between them does not move them under the pointer.
+    pub preview_order: HashMap<String, Vec<isize>>,
     pub groups: smooth_core::groups::Groups,
     pub editing_button: Option<String>,
     pub names: HashMap<String, String>,
@@ -526,6 +528,7 @@ impl State {
             apps: vec![],
             wins: vec![],
             owner: Default::default(),
+            preview_order: Default::default(),
             groups: Default::default(),
             editing_button: None,
             names: Default::default(),
@@ -790,6 +793,15 @@ impl State {
         let local = self.own_only(monitor);
         self.wins.iter().filter(|w| (!local || w.monitor == monitor) && self.owner.get(&w.hwnd).is_some_and(|o| o == id)).collect()
     }
+    /// The windows of an app in the fixed order its previews keep while the pointer switches between them.
+    pub fn preview_windows_on(&self, id: &str, monitor: isize) -> Vec<&os::wins::Win> {
+        let mut list = self.windows_on(id, monitor);
+        if let Some(order) = self.preview_order.get(id) {
+            let rank = |h: isize| order.iter().position(|x| *x == h).unwrap_or(usize::MAX);
+            list.sort_by_key(|w| rank(w.hwnd));
+        }
+        list
+    }
     pub fn disk(&self) -> Option<&os::stats::Disk> {
         match self.cfg.bar.widgets.drive.chars().next() {
             None => self.stats.disks.first(),
@@ -905,6 +917,20 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn window_previews_keep_their_order_when_switching_between_them() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: smooth_core::config::Lang::En, accent: None });
+        for hwnd in [30, 10, 20, 99] {
+            st.wins.push(os::wins::Win { hwnd, title: "x".into(), aumid: "chrome".into(), exe: String::new(), pid: 1, minimized: false, monitor: 1 });
+            st.owner.insert(hwnd, "chrome".into());
+        }
+        st.preview_order.insert("chrome".into(), vec![10, 20, 30]);
+        let order = |st: &State| st.preview_windows_on("chrome", 1).iter().map(|w| w.hwnd).collect::<Vec<_>>();
+        assert_eq!(order(&st), [10, 20, 30, 99]);
+        // Activating another window brings it to the front of z-order; the previews stay put.
+        st.wins.reverse();
+        assert_eq!(order(&st), [10, 20, 30, 99]);
+    }
     #[test]
     fn a_second_screen_shows_what_is_on_it() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: smooth_core::config::Lang::En, accent: None });
