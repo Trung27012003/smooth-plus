@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.12 - Smooth Plus by Zn1ght
+
+### English
+
+- Retract the revealed dock when the pointer moves into another window near the bottom edge, such as Zalo's message box, so it no longer covers text fields while typing
+
+### Vietnamese
+
+- Tự ẩn lại dock khi con trỏ rời dock vào cửa sổ khác ở gần mép dưới, như ô soạn tin nhắn của Zalo, để dock không còn che ô gõ văn bản khi đang nhập
+
 ## 1.0.11 - Smooth Plus by Zn1ght
 
 ### English
