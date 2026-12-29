@@ -66,6 +66,8 @@ pub enum Tick {
     TileDrag,
     /// Icons of what is being started hop again.
     Hop,
+    /// An outside drag rested on an app on the bar long enough to show its window.
+    DragApp,
     Switcher,
     Apps,
     Files,
@@ -223,6 +225,9 @@ pub struct App {
     pub sketch: Option<u64>,
     /// What is being dragged into another program.
     pub taking: Option<crate::clips::Taking>,
+    /// The dock app an outside drag rests on, and the app whose window it has already raised.
+    pub(crate) drag_app: Option<(String, isize)>,
+    pub(crate) drag_raised: Option<(String, isize)>,
     /// Bring what is selected into view after the next painting.
     pub reveal: bool,
     apps_at: Option<Instant>,
@@ -323,6 +328,8 @@ impl App {
             shots: Default::default(),
             sketch: None,
             taking: None,
+            drag_app: None,
+            drag_raised: None,
             reveal: false,
             apps_at: None,
             apps_again: vec![],
@@ -618,6 +625,17 @@ impl App {
                 }
             }
             Tick::Haul => self.haul(),
+            Tick::DragApp => {
+                if let Some((id, monitor)) = self.drag_app.take() {
+                    self.drag_raised = Some((id.clone(), monitor));
+                    if let Some(hwnd) = app_window(&self.st.windows_on(&id, monitor), self.st.active) {
+                        wins::activate(hwnd);
+                        self.st.active = hwnd;
+                        self.dirty |= topic::APPS;
+                        self.after(Tick::Windows, 80);
+                    }
+                }
+            }
             Tick::TileDrag => self.track_tile_drag(),
             Tick::Look => {
                 self.look_around();
@@ -2502,6 +2520,11 @@ impl App {
     }
 }
 
+/// The window of an app to bring forward from its button on the bar.
+pub(crate) fn app_window(windows: &[&wins::Win], active: isize) -> Option<isize> {
+    windows.iter().find(|w| w.hwnd == active).or_else(|| windows.iter().find(|w| !w.minimized)).or_else(|| windows.first()).map(|w| w.hwnd)
+}
+
 /// How close to the edge the pointer must get to call an auto-hidden bar out.
 fn reaches_edge(depth: i32, scale: f32) -> bool {
     (depth as f32) <= (9.0 * scale).max(6.0)
@@ -2527,6 +2550,16 @@ pub fn start(run: Run) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dragging_over_an_app_shows_its_active_or_front_window() {
+        let win = |hwnd, minimized| wins::Win { hwnd, title: String::new(), aumid: String::new(), exe: String::new(), pid: 1, minimized, monitor: 1 };
+        let (a, b, c) = (win(1, false), win(2, true), win(3, false));
+        assert_eq!(app_window(&[&a, &b, &c], 3), Some(3));
+        assert_eq!(app_window(&[&b, &a, &c], 99), Some(1));
+        assert_eq!(app_window(&[&b], 99), Some(2));
+        assert_eq!(app_window(&[], 99), None);
+    }
+
     #[test]
     fn a_pointer_in_a_window_near_the_edge_does_not_hold_the_bar() {
         // A text box along the bottom of another window sits some 30 px above the edge at 100 %: not the edge.

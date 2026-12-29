@@ -1713,12 +1713,43 @@ impl App {
 
     // Dragging from other programs.
 
+    /// The app button on the bar under a point of screen `n`.
+    fn app_under(&self, n: usize, x: f32, y: f32) -> Option<String> {
+        let (slot, place) = self.screens[n].hit(&self.st, x, y)?;
+        if slot != Slot::Bar(Island::Apps) {
+            return None;
+        }
+        let (spot, _) = self.screens[n].spot(slot, place?)?;
+        match &spot.act {
+            Act::App(id) if !id.starts_with("folder:") => Some(id.clone()),
+            _ => None,
+        }
+    }
     pub fn dragged(&mut self, h: isize, at: Option<(i32, i32)>) {
         let Some(n) = self.index(h) else { return };
         match at {
             Some((x, y)) => {
                 self.at_the_edge(n);
                 let (x, y) = self.screens[n].point(x, y);
+                let monitor = self.screens[n].m.id;
+                // Resting on an app on the bar brings its window forward, like the Windows taskbar,
+                // so the file can be dropped onto the window.
+                let target = self.app_under(n, x, y).map(|id| (id, monitor));
+                if self.drag_raised.as_ref() != target.as_ref() {
+                    self.drag_raised = None;
+                }
+                match &target {
+                    Some(t) if self.drag_raised.is_none() => {
+                        if self.drag_app.as_ref() != Some(t) {
+                            self.drag_app = Some(t.clone());
+                            self.later(Tick::DragApp, 250);
+                        }
+                    }
+                    _ => {
+                        self.drag_app = None;
+                        self.cancel(Tick::DragApp);
+                    }
+                }
                 let on_pill = matches!(self.screens[n].hit(&self.st, x, y), Some((Slot::Bar(Island::Pill), _)));
                 if on_pill && self.shown.panel.is_none() && self.st.cfg.home.stash {
                     (self.st.tab, self.st.day) = (Tab::Stash, self.st.today());
@@ -1728,12 +1759,41 @@ impl App {
                 }
                 self.cancel(Tick::Unhover);
             }
-            None => self.after(Tick::Unhover, 350),
+            None => {
+                self.drag_app = None;
+                self.drag_raised = None;
+                self.cancel(Tick::DragApp);
+                self.after(Tick::Unhover, 350);
+            }
         }
     }
     pub fn dropped(&mut self, _h: isize, files: Vec<String>, text: Option<String>) {
         use smooth_core::stash::StashKind;
+        self.drag_app = None;
+        self.drag_raised = None;
+        self.cancel(Tick::DragApp);
         if !files.is_empty() {
+            // A drop straight on an app button opens the files with that app; they also stay in the stash.
+            let (cx, cy) = util::cursor();
+            let monitor = util::monitor_at(cx, cy);
+            let app = self.screens.iter().position(|s| s.m.id == monitor).and_then(|n| {
+                let (x, y) = self.screens[n].point(cx - self.screens[n].m.x, cy - self.screens[n].m.y);
+                self.app_under(n, x, y)
+            });
+            if let Some(id) = app {
+                if let Some(hwnd) = crate::app::app_window(&self.st.windows_on(&id, monitor), self.st.active) {
+                    wins::activate(hwnd);
+                    self.st.active = hwnd;
+                    self.dirty |= topic::APPS;
+                    self.after(Tick::Windows, 80);
+                }
+                if let Some(target) = self.st.app(&id).map(|a| a.target.clone()).filter(|t| !t.is_empty()) {
+                    let args = files.iter().map(|f| format!("\"{f}\"")).collect::<Vec<_>>().join(" ");
+                    util::thread("launch", move || {
+                        util::run(&target, &args, false);
+                    });
+                }
+            }
             self.keep(StashKind::Files(files));
         } else if let Some(t) = text.filter(|t| !t.trim().is_empty()) {
             self.keep(StashKind::Text(t));

@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.18 - Smooth Plus by Zn1ght
+
+### English
+
+- Bring an app's window forward when files are dragged onto its button on the dock, and open files dropped there with that app
+
+### Vietnamese
+
+- Đưa cửa sổ app lên trước khi kéo tệp vào nút của app trên dock, và mở tệp thả thẳng vào đó bằng app ấy
+
 ## 1.0.17 - Smooth Plus by Zn1ght
 
 ### English
