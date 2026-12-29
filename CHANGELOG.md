@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.30 - Smooth Plus by Zn1ght
+
+### English
+
+- Restore the small notification dot instead of the numeric badge
+
+### Vietnamese
+
+- Khôi phục chấm nhỏ báo có thông báo, bỏ huy hiệu số
+
 ## 1.0.29 - Smooth Plus by Zn1ght
 
 ### English
