@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.52 - Smooth Plus by Zn1ght
+
+### English
+
+- Drag and hold the compact music player onto the right side of the Dock search box to dock it there; drag it out again to return to its saved island position. This works even when dragging on the Dock is locked.
+- While the bar order is locked, the music player previews its move without shifting the other islands.
+
+### Vietnamese
+
+- Nhấn giữ và kéo trình phát nhạc gọn sang bên phải ô tìm kiếm trên Dock để ghim vào đó; kéo ra ngoài để quay lại vị trí cũ đã lưu. Vẫn kéo được khi đã khóa kéo trên thanh Dock.
+- Khi khóa thứ tự thanh Dock, trình phát nhạc chỉ di chuyển theo con trỏ mà không xô lệch các widget khác.
+
 ## 1.0.50 - Smooth Plus by Zn1ght
 
 ### English

@@ -840,6 +840,11 @@ impl State {
         (down / samples as f64, up / samples as f64)
     }
 
+    /// The media player is sitting immediately right of the Dock's search box.
+    pub fn media_docked(&self, monitor: isize, width: f32) -> bool {
+        let bar = &self.cfg.bar;
+        bar.media_after_search && !self.edge(monitor).vertical() && bar.search_shown(width) && self.shows_on(monitor, Island::Media) && self.widget_ready(Island::Media)
+    }
     pub fn widget_ready(&self, i: Island) -> bool {
         let prefs = &self.cfg.bar.widgets;
         match i {

@@ -67,6 +67,12 @@ pub enum Grab {
     },
     /// A window hanging on the pointer by its picture.
     Window,
+    /// The music player dragged between its island and the place beside the search box.
+    Media {
+        win: isize,
+        /// Started from the docked player, so letting go outside it puts the island back.
+        docked: bool,
+    },
 }
 
 /// Pointer travel that turns a click into a drag.
@@ -174,6 +180,13 @@ impl App {
                         self.grab = Grab::Tray { key, opened, picture: None };
                         self.drag_tray(n, x, y);
                     }
+                    (Slot::Bar(Island::Apps), Some(key)) if key == crate::views::bar::MEDIA_DRAG && far > APP_DRAG => {
+                        let place = *place;
+                        self.hide_tip();
+                        self.feel(n, Slot::Bar(Island::Apps), place, None);
+                        self.grab = Grab::Media { win: h, docked: true };
+                        self.dirty |= topic::VIEW;
+                    }
                     (Slot::Bar(Island::Apps), Some(key)) if far > APP_DRAG => {
                         let place = *place;
                         self.hide_tip();
@@ -189,6 +202,23 @@ impl App {
                         self.feel(n, Slot::Sheet, place, None);
                         self.grab = Grab::Row(item, h);
                         self.drag_row(n, item, x, y);
+                    }
+                    (Slot::Bar(Island::Media), None) if far > ISLAND_DRAG && self.pressed_media() == Some(h) && self.pressed_tile() != Some(h) => {
+                        let (slot, place) = (*slot, *place);
+                        let screen = &self.screens[n];
+                        let row = screen.bar.iter().filter(|(kind, _)| *kind != Island::Pill || self.st.home_in_row()).map(|(kind, s)| (*kind, s.rect));
+                        let Some(mut drag) = IslandDrag::new(Island::Media, row, *px, self.st.tray_right(screen.m.id)) else { return };
+                        drag.move_pointer(x);
+                        self.st.arranging = None;
+                        self.shown.held = Some((screen.m.id, drag));
+                        self.hide_tip();
+                        self.squeeze(n, slot, false);
+                        self.feel(n, slot, place, None);
+                        if self.soft {
+                            self.close(false);
+                        }
+                        self.grab = Grab::Media { win: h, docked: false };
+                        self.dirty |= topic::VIEW;
                     }
                     (Slot::Bar(i), None) if far > ISLAND_DRAG && self.pressed_tile() == Some(h) => {
                         let (slot, place) = (*slot, *place);
@@ -302,6 +332,18 @@ impl App {
                 }
             }
             Grab::Window | Grab::Desktop => {}
+            Grab::Media { docked, .. } => {
+                if !docked {
+                    if util::pressed(VK_ESCAPE) {
+                        win::capture(None);
+                        return self.let_go();
+                    }
+                    if let Some((_, drag)) = self.shown.held.as_mut() {
+                        drag.move_pointer(x);
+                        self.dirty |= topic::VIEW;
+                    }
+                }
+            }
         }
     }
 
@@ -313,14 +355,27 @@ impl App {
         self.is_island(self.index(win)?, slot).then_some(win)
     }
 
+    /// The music player can always be dragged to the search box, even while the bar order is locked.
+    fn pressed_media(&self) -> Option<isize> {
+        let Grab::Press { win, slot: Slot::Bar(Island::Media), button: Button::Left, drag: None, take: None, .. } = self.grab else { return None };
+        let n = self.index(win)?;
+        if self.st.edge(self.screens[n].m.id).vertical() || !self.st.cfg.bar.search_shown(self.screens[n].ctx.w) || !self.is_island(n, Slot::Bar(Island::Media)) {
+            return None;
+        }
+        Some(win)
+    }
+
     /// A non-activating bar can miss mouse messages in a gap even before the first move.
     pub fn track_tile_drag(&mut self) {
         if let Grab::Row(item, win) = self.grab {
             return self.scroll_rows(item, win);
         }
-        let win = match &self.shown.held {
-            Some((id, _)) => self.screen(*id).map(|s| s.input),
-            None => self.pressed_tile(),
+        let win = match &self.grab {
+            Grab::Media { win, docked: true } => Some(*win),
+            _ => match &self.shown.held {
+                Some((id, _)) => self.screen(*id).map(|s| s.input),
+                None => self.pressed_tile().or_else(|| self.pressed_media()),
+            },
         };
         let Some(win) = win else { return };
         let Some(n) = self.index(win) else { return self.let_go() };
@@ -644,7 +699,7 @@ impl App {
                 Grab::Press { win: h, slot, place, label: spot.label.clone(), button, x, y, drag: spot.drag.clone(), take: spot.take }
             }
         };
-        if self.pressed_tile().is_some() {
+        if self.pressed_tile().is_some() || self.pressed_media().is_some() {
             util::pressed(VK_ESCAPE);
             if !self.run.hands_off {
                 self.after(Tick::TileDrag, 32);
@@ -682,7 +737,7 @@ impl App {
     fn release(&mut self, h: isize, button: Button, x: i32, y: i32) {
         let Some(n) = self.index(h) else { return };
         // A fast drag may arrive as a press and a release without a mouse move in between.
-        if matches!(self.grab, Grab::Window) || (button == Button::Left && self.pressed_tile() == Some(h)) {
+        if matches!(self.grab, Grab::Window) || (button == Button::Left && (self.pressed_tile() == Some(h) || self.pressed_media() == Some(h))) {
             self.moved(h, x, y);
         }
         self.cancel(Tick::TileDrag);
@@ -794,9 +849,29 @@ impl App {
                         let along = if self.st.edge(self.screens[n].m.id).vertical() { y } else { x };
                         drag.move_pointer(along);
                         let (item, target) = (drag.item(), drag.target());
-                        if item != target {
+                        if item == Island::Media && self.screens[n].media_dock_target(x, y) {
+                            self.set(|c| c.bar.media_after_search = true);
+                        } else if item != target {
                             self.set(|c| c.bar.move_to(item, target));
                         }
+                    }
+                }
+                self.dirty |= topic::VIEW;
+            }
+            Grab::Media { win, docked } => {
+                if docked {
+                    if button == Button::Left && win == h {
+                        let still = self.screens[n]
+                            .surface(Slot::Bar(Island::Apps))
+                            .is_some_and(|s| s.page.out.spots.iter().any(|spot| spot.drag.as_deref() == Some(crate::views::bar::MEDIA_DRAG) && spot.r.offset(s.rect.x, s.rect.y).contains(x, y)));
+                        if !still {
+                            self.set(|c| c.bar.media_after_search = false);
+                        }
+                    }
+                } else {
+                    self.shown.held = None;
+                    if button == Button::Left && win == h && !util::pressed(VK_ESCAPE) && self.screens[n].media_dock_target(x, y) {
+                        self.set(|c| c.bar.media_after_search = true);
                     }
                 }
                 self.dirty |= topic::VIEW;
@@ -844,7 +919,11 @@ impl App {
                 self.shown.cargo = None;
                 self.dirty |= topic::VIEW;
             }
-            Grab::Text(..) => {}
+            Grab::Text(..) | Grab::Media { docked: true, .. } => {}
+            Grab::Media { docked: false, .. } => {
+                self.shown.held = None;
+                self.dirty |= topic::VIEW;
+            }
         }
     }
 

@@ -392,6 +392,8 @@ impl Overlay {
         if let Some(d) = drag {
             if vertical {
                 d.preview_vertical(&mut places, self.ctx.h);
+            } else if st.cfg.bar.lock_order && d.item() == Island::Media {
+                d.preview_alone(&mut places, self.ctx.w);
             } else {
                 d.preview(&mut places, self.ctx.w);
             }
@@ -831,6 +833,17 @@ impl Overlay {
             });
         }
         out
+    }
+    /// Whether a point is on the right side of the search box, where the music player can dock.
+    pub fn media_dock_target(&self, x: f32, y: f32) -> bool {
+        let Some(s) = self.surface(Slot::Bar(Island::Apps)) else { return false };
+        if !s.rect.contains(x, y) {
+            return false;
+        }
+        let Some(r) = s.page.out.spots.iter().find(|spot| matches!(spot.act, Act::SearchBar | Act::Field(Field::Search))).map(|spot| spot.r.offset(s.rect.x, s.rect.y)) else {
+            return false;
+        };
+        x >= r.cx()
     }
     pub fn island(&self, i: Island) -> Option<Rect> {
         self.bar.iter().find(|b| b.0 == i).map(|b| b.1.rect)

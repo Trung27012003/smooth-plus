@@ -22,6 +22,7 @@ const SHOT_H: f32 = 34.0;
 const SHOT_GAP: f32 = 6.0;
 pub const SHOT_ROUND: f32 = 10.0;
 pub const CODE_SIZE: (f32, f32) = (400.0, 196.0);
+pub const MEDIA_DRAG: &str = "media-widget";
 
 /// Lays things out from left to right. Without a painter it only measures.
 pub(super) struct Flow<'u, 'a, 'p> {
@@ -365,6 +366,14 @@ fn usage(f: &mut Flow, st: &State, cpu: bool) {
     }
 }
 
+/// Width of the compact music player contents (without the gaps around its island).
+pub fn media_content_width(st: &State, sh: &Shared, ctx: Ctx) -> f32 {
+    let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h: st.cfg.bar.height(), vertical: false };
+    let _ = ctx;
+    player(&mut f, st);
+    f.x.ceil()
+}
+
 fn player(f: &mut Flow, st: &State) {
     let w = &st.cfg.bar.widgets;
     let Some(t) = &st.track else {
@@ -660,6 +669,22 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             s.role = Role::Field;
             s.detail = tr("Search apps, files and the web").into();
         });
+        if st.media_docked(ctx.monitor, ctx.w) {
+            let start = f.x;
+            let before = f.ui.as_ref().map_or(0, |ui| ui.out.spots.len());
+            f.gap(4.0);
+            player(f, st);
+            f.gap(4.0);
+            let (end, h) = (f.x, f.h);
+            if let Some(ui) = f.ui.as_mut() {
+                let len = ui.out.spots.len();
+                let s = ui.spot(rect(start, 0.0, end - start, h), tr("Music"), 0.0, Act::None);
+                s.drag = Some(MEDIA_DRAG.into());
+                s.tip = Some(tr("Music").into());
+                let spot = ui.out.spots.remove(len);
+                ui.out.spots.insert(before, spot);
+            }
+        }
     }
     let tasks = st.tasks_on(ctx.monitor);
     let n = tasks.len().min(ctx.apps);

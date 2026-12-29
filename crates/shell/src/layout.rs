@@ -85,6 +85,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let bar = &st.cfg.bar;
     let pinned = st.tray_right(ctx.monitor);
     let alignment = st.alignment(ctx.monitor);
+    let docked_media = st.media_docked(ctx.monitor, ctx.w);
     let mut order = bar.arranged(pinned);
     if let Some(display) = st.display(ctx.monitor) {
         for (&i, &on) in &display.enabled {
@@ -100,6 +101,9 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     order.retain(|&i| i != Island::Tray);
     if !st.home_in_row() {
         order.retain(|i| *i != Island::Pill);
+    }
+    if docked_media {
+        order.retain(|i| *i != Island::Media);
     }
     let g = &bar.geometry;
     if !g.anchors.is_empty() {
@@ -138,12 +142,13 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     // The apps take what the others leave.
     let n = st.tasks_on(ctx.monitor).len();
     let search = if bar.search_shown(ctx.w) { smooth_core::config::Bar::SEARCH_SLOT } else { 0.0 };
+    let media = if docked_media { bar::media_content_width(st, sh, *ctx) + 8.0 } else { 0.0 };
     ctx.wrapped = 0;
     let mut second = Vec::new();
     if g.wrap_widgets && g.shape == smooth_core::config::BarShape::Islands {
         let available = ctx.w - 2.0 * margin;
         let slots = n + usize::from(ctx.extra != 0);
-        let required = items.iter().map(|i| i.w + gap).sum::<f32>() - gap + bar.app_pad() + search + slots as f32 * bar.app_slot();
+        let required = items.iter().map(|i| i.w + gap).sum::<f32>() - gap + bar.app_pad() + search + media + slots as f32 * bar.app_slot();
         if required > available && ctx.h > 3.0 * home + gap + st.margin(ctx.monitor) {
             let mut remaining = available;
             items.retain(|item| {
@@ -159,7 +164,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     }
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + gap).sum();
-        let (least, room) = (bar.app_pad() + search, ctx.w - margin * 2.0 - others);
+        let (least, room) = (bar.app_pad() + search + media, ctx.w - margin * 2.0 - others);
         ctx.apps = if ctx.extra == 0 { fit_apps(n, bar.app_slot(), least, room) } else { n.min(((room - least) / bar.app_slot()).floor().max(1.0) as usize - 1) };
         if ctx.apps >= n.min(4) && room >= least + if n > 0 || ctx.extra != 0 { bar.app_slot() } else { 0.0 } {
             break;
@@ -876,5 +881,35 @@ mod tests {
             let r = at(&st, ctx, x, 767.0, (200.0, 300.0));
             assert!(r.x >= MARGIN && r.right() <= ctx.w - MARGIN && r.bottom() <= ctx.h);
         }
+    }
+    #[test]
+    fn media_player_can_dock_right_of_search_without_creating_another_island() {
+        let fonts = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.order = vec![Island::Pill, Island::Apps, Island::Media, Island::Status];
+        st.track = Some(smooth_platform::media::Track {
+            app: "Chrome".into(),
+            title: "Song".into(),
+            artist: "Artist".into(),
+            cover: None,
+            playing: true,
+            position: 1.0,
+            duration: 200.0,
+            at: std::time::Instant::now(),
+            can_next: false,
+            can_prev: false,
+            can_seek: false,
+            sources: 1,
+        });
+        let standalone = islands(&st, &fonts, &mut ctx, None);
+        let split = standalone.iter().find(|(i, _)| *i == Island::Media).expect("media starts as its own island");
+        assert_eq!(split.0, Island::Media);
+        let apps_w = standalone.iter().find(|(i, _)| *i == Island::Apps).unwrap().1.w;
+        st.cfg.bar.media_after_search = true;
+        let docked = islands(&st, &fonts, &mut ctx, None);
+        assert!(docked.iter().all(|(i, _)| *i != Island::Media));
+        let apps = docked.iter().find(|(i, _)| *i == Island::Apps).unwrap().1;
+        assert!(apps.w > apps_w + 50.0);
+        assert!(docked.windows(2).all(|p| p[0].1.right() <= p[1].1.x + 0.001));
     }
 }

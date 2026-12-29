@@ -297,6 +297,8 @@ pub struct Bar {
     pub labels: bool,
     /// The search box right of Start on the bar.
     pub search_box: bool,
+    /// Keep the compact music player directly right of the search box instead of its own island.
+    pub media_after_search: bool,
     pub disk: DiskShows,
     /// App ids. `None` until the first change: then the taskbar's own pins are used.
     pub pins: Option<Vec<String>>,
@@ -913,6 +915,7 @@ impl Default for Bar {
             middle_click_closes: false,
             labels: true,
             search_box: true,
+            media_after_search: false,
             disk: DiskShows::Free,
             pins: None,
             hidden_apps: vec![],

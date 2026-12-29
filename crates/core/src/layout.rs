@@ -132,6 +132,12 @@ impl IslandDrag {
     pub fn preview_vertical(&self, row: &mut [(Island, Rect)], height: f32) {
         self.preview_axis(row, height, true);
     }
+    /// Only the dragged island follows the pointer; the neighbours stay put (for a locked row).
+    pub fn preview_alone(&self, row: &mut [(Island, Rect)], width: f32) {
+        let Some(from) = row.iter().position(|p| p.0 == self.item()) else { return };
+        let size = row[from].1.w;
+        row[from].1.x = (self.x - self.grip).clamp(0.0, (width - size).max(0.0));
+    }
     fn preview_axis(&self, row: &mut [(Island, Rect)], length: f32, vertical: bool) {
         let Some(from) = row.iter().position(|p| p.0 == self.item()) else { return };
         let target = self.target();
@@ -330,6 +336,12 @@ mod tests {
         d.preview(&mut preview, 900.0);
         assert_eq!(d.target(), Apps);
         assert_eq!(preview[0].1.x, 148.0);
+        let mut preview = row;
+        d.move_pointer(497.0);
+        d.preview_alone(&mut preview, 900.0);
+        assert_eq!(preview[0], row[0]);
+        assert_eq!(preview[2], row[2]);
+        assert_eq!(preview[1], (Cpu, rect(479.0, 0.0, 120.0, 40.0)));
         let mut all = drag(Cpu, false).unwrap();
         all.move_pointer(900.0);
         assert_eq!(all.target(), Status);
