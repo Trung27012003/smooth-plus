@@ -310,6 +310,29 @@ pub fn run(target: &str, args: &str, admin: bool) -> bool {
         r.0 as isize > 32
     }
 }
+/// Whether a program with this executable name is running (`.exe` is optional).
+pub fn process_running(name: &str) -> bool {
+    use windows::Win32::System::Diagnostics::ToolHelp::*;
+    let want = name.trim_end_matches(".exe").to_lowercase();
+    unsafe {
+        let Ok(s) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return false };
+        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut more = Process32FirstW(s, &mut e).is_ok();
+        let mut found = false;
+        while more {
+            let len = e.szExeFile.iter().position(|c| *c == 0).unwrap_or(e.szExeFile.len());
+            let exe = String::from_utf16_lossy(&e.szExeFile[..len]).to_lowercase();
+            if exe.trim_end_matches(".exe") == want {
+                found = true;
+                break;
+            }
+            more = Process32NextW(s, &mut e).is_ok();
+        }
+        let _ = CloseHandle(s);
+        found
+    }
+}
+
 /// Open a file with the program that changes such files.
 pub fn edit(path: &str) -> bool {
     unsafe { ShellExecuteW(None, w!("edit"), &HSTRING::from(path), None, None, SW_SHOWNORMAL).0 as isize > 32 }

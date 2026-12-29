@@ -388,7 +388,17 @@ impl App {
             Act::Screenshot => {
                 self.close(true);
                 if !self.run.hands_off {
-                    smooth_platform::keys::screenshot();
+                    let zalo = util::process_running("zalo");
+                    util::thread("screenshot", move || {
+                        if zalo {
+                            std::thread::sleep(Duration::from_millis(120));
+                            smooth_platform::keys::screenshot();
+                        } else {
+                            // No Zalo running to hear the shortcut: use the Windows snipping tool and its editor.
+                            std::thread::sleep(Duration::from_millis(350));
+                            util::open("ms-screenclip:");
+                        }
+                    });
                 }
             }
             Act::WindowsNotifications => {

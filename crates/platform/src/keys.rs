@@ -257,12 +257,25 @@ pub fn notifications() {
 
 /// Hold Caps Lock, Ctrl and Alt and press S together, the shortcut of the screenshot tool.
 pub fn screenshot() {
-    unsafe {
-        SendInput(
-            &[press(VK_CAPITAL, false), press(VK_CONTROL, false), press(VK_MENU, false), press(VK_S, false), press(VK_S, true), press(VK_MENU, true), press(VK_CONTROL, true), press(VK_CAPITAL, true)],
-            size_of::<INPUT>() as i32,
-        );
-    }
+    let step = |v: VIRTUAL_KEY, up: bool| unsafe {
+        SendInput(&[press(v, up)], size_of::<INPUT>() as i32);
+    };
+    let wait = |ms: u64| std::thread::sleep(std::time::Duration::from_millis(ms));
+    step(VK_CAPITAL, false);
+    wait(20);
+    step(VK_LCONTROL, false);
+    wait(20);
+    step(VK_LMENU, false);
+    wait(20);
+    step(VK_S, false);
+    wait(80);
+    step(VK_S, true);
+    wait(20);
+    step(VK_LMENU, true);
+    wait(15);
+    step(VK_LCONTROL, true);
+    wait(15);
+    step(VK_CAPITAL, true);
 }
 
 /// Show the desktop, the way Windows key + D does. Explorer answers the shortcut itself;

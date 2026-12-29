@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.11 - Smooth Plus by Zn1ght
+
+### English
+
+- Fall back to Windows Snipping Tool when Zalo is not running for the screenshot button
+
+### Vietnamese
+
+- Fall back to Windows Snipping Tool when Zalo is not running for the screenshot button
+
 ## 1.0.10 - Smooth Plus by Zn1ght
 
 ### English
