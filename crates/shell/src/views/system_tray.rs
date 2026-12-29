@@ -123,7 +123,7 @@ pub(crate) fn status_cell(ui: &mut Ui, item: StatusItem, q: Rect) {
 
 /// The hit area stays still. Content is drawn on its own moving visual by `content`.
 fn button<'a>(ui: &'a mut Ui, r: Rect, name: &str, detail: &str, act: Act, menu: Menu) -> (&'a mut Spot, Rect) {
-    let s = ui.spot(r.center(r.w, 34.0), name, 10.0, act);
+    let s = ui.spot(r.center(r.w, r.h.min(34.0)), name, 10.0, act);
     s.alt = Act::Open(What::Menu(menu));
     s.detail = detail.into();
     s.tip = Some(if detail.is_empty() { name.to_owned() } else { format!("{name} · {detail}") });
@@ -186,6 +186,31 @@ pub(crate) fn labels(st: &State) -> (String, String) {
 fn clock(f: &mut Flow, st: &State, compact: bool) {
     let day = st.today();
     let (time, mut date) = labels(st);
+    if f.vertical {
+        let (clock, meridiem) = time.split_once(' ').unwrap_or((&time, ""));
+        let hm = if clock.matches(':').count() > 1 { clock.rsplit_once(':').map_or(clock, |(hm, _)| hm) } else { clock };
+        let short_date = format!("{}/{}", day.d, day.m);
+        f.add(50.0, |ui, r| {
+            let (s, r) = button(ui, r, tr("Calendar and time"), &format!("{}, {time}", long_date(day)), Act::Toggle(clock_panel(StatusItem::Clock)), Menu::Clock);
+            s.drag = Some(status_drag(StatusItem::Clock));
+            let c = ui.c;
+            let mut lines = vec![(hm.to_string(), 10.5, 600, c.text)];
+            if !meridiem.is_empty() {
+                lines.push((meridiem.to_string(), 8.5, 600, c.dim));
+            }
+            lines.push((short_date, 8.5, 500, c.dim));
+            let line_h = 13.0;
+            let total = lines.len() as f32 * line_h;
+            let mut y = r.cy() - total / 2.0;
+            let mut parts = vec![];
+            for (label, size, weight, color) in lines {
+                parts.push((rect(r.x + 2.0, y, r.w - 4.0, line_h), text(&label, size, weight, color, Align::Center)));
+                y += line_h;
+            }
+            content(ui, r, parts);
+        });
+        return;
+    }
     if compact && st.cfg.tray.second_zone {
         date = format!("{:02}/{:02}", day.d, day.m);
     }
@@ -250,13 +275,18 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
         }
         if let Some(w) = st.weather.as_ref().filter(|_| item == StatusItem::Weather && !compact) {
             let temp = degrees(st, w.temp);
-            let width = f.sh.measure(&temp, 13.0, 600, None).0.ceil() + 35.0;
+            let vertical = f.vertical;
+            let width = if vertical { cell } else { f.sh.measure(&temp, 13.0, 600, None).0.ceil() + 35.0 };
             f.add(width, |ui, r| {
                 let (s, r) = button(ui, r, tr("Weather"), &temp, Act::Toggle(What::Weather), Menu::Bar);
                 s.drag = Some(status_drag(StatusItem::Weather));
-                let mut a = r.inset(6.0, 0.0);
-                let icon = a.cut_left(19.0);
-                content(ui, r, vec![(icon, text(sky_glyph(w.sky, w.day), 14.0, 400, ui.c.text, Align::Center)), (a, text(&temp, 13.0, 600, ui.c.text, Align::Right))]);
+                if vertical {
+                    content(ui, r, vec![(r, text(sky_glyph(w.sky, w.day), 14.0, 400, ui.c.text, Align::Center))]);
+                } else {
+                    let mut a = r.inset(6.0, 0.0);
+                    let icon = a.cut_left(19.0);
+                    content(ui, r, vec![(icon, text(sky_glyph(w.sky, w.day), 14.0, 400, ui.c.text, Align::Center)), (a, text(&temp, 13.0, 600, ui.c.text, Align::Right))]);
+                }
             });
         }
         if item == StatusItem::Privacy && cfg.privacy {
@@ -318,7 +348,8 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
             });
         }
         if let Some(b) = battery.filter(|_| item == StatusItem::Battery) {
-            let number = cfg.battery_percent && !compact;
+            let vertical = f.vertical;
+            let number = cfg.battery_percent && !compact && !vertical;
             f.add(cell + if number { 34.0 } else { 0.0 }, |ui, r| {
                 let label = format!("{}%", b.percent);
                 let state = if b.plugged { tr("Plugged in") } else { tr("On battery") };
@@ -329,7 +360,8 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 let (s, r) = button(ui, r, tr("Battery"), &info, quick(), Menu::Battery);
                 s.drag = Some(status_drag(StatusItem::Battery));
                 let mut a = r;
-                let mut parts = vec![(a.cut_left(cell), Drawn::Glyph(battery_glyph(b), 18.0, if b.percent <= 10 && !b.plugged { ui.c.bad } else { ui.c.text }))];
+                let icon_rect = if vertical { r } else { a.cut_left(cell) };
+                let mut parts = vec![(icon_rect, Drawn::Glyph(battery_glyph(b), 18.0, if b.percent <= 10 && !b.plugged { ui.c.bad } else { ui.c.text }))];
                 if number {
                     parts.push((a, text(&label, 12.0, 500, ui.c.dim, Align::Left)));
                 }

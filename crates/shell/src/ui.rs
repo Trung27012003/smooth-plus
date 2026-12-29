@@ -432,14 +432,15 @@ impl<'a, 'p> Ui<'a, 'p> {
 }
 
 fn lifted_rect(r: Rect, edge: smooth_core::config::Edge, on: bool) -> Rect {
-    let dy = if !on {
-        0.0
-    } else if edge == smooth_core::config::Edge::Bottom {
-        -3.0
-    } else {
-        3.0
-    };
-    r.offset(0.0, dy)
+    if !on {
+        return r;
+    }
+    match edge {
+        smooth_core::config::Edge::Bottom => r.offset(0.0, -3.0),
+        smooth_core::config::Edge::Top => r.offset(0.0, 3.0),
+        smooth_core::config::Edge::Left => r.offset(3.0, 0.0),
+        smooth_core::config::Edge::Right => r.offset(-3.0, 0.0),
+    }
 }
 
 pub fn letter(p: &Painter, c: &Palette, name: &str, r: Rect) {

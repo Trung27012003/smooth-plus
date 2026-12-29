@@ -15,7 +15,17 @@ macro_rules! choice {
     };
 }
 
-choice!(Edge { Bottom, Top });
+choice!(Edge { Bottom, Top, Left, Right });
+impl Edge {
+    /// Left and right docks stack their islands vertically.
+    pub fn vertical(self) -> bool {
+        matches!(self, Edge::Left | Edge::Right)
+    }
+    /// Whether the dock sits at the top or left edge, so panels open towards the bottom or right.
+    pub fn start(self) -> bool {
+        matches!(self, Edge::Top | Edge::Left)
+    }
+}
 choice!(Alignment { Center, Left, Right });
 choice!(BarShape { Islands, Joined, Divided });
 choice!(Priority { Normal, Keep, Fold, Overflow });

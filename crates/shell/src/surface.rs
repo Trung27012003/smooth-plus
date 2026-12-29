@@ -488,11 +488,12 @@ impl Page {
                     }
                     if fresh {
                         // It stands on the edge of the screen; the mark turns around its middle.
-                        let ground = if matches!(s.draw, Drawn::Mark | Drawn::Chevron(_)) { r.h / 2.0 } else { self.ground(cx, r.h) };
-                        l.visual.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: ground, Z: 0.0 })?;
+                        let (gx, gy) = if matches!(s.draw, Drawn::Mark | Drawn::Chevron(_)) { (r.w / 2.0, r.h / 2.0) } else { self.ground(cx, r) };
+                        l.visual.SetCenterPoint(Vector3 { X: gx, Y: gy, Z: 0.0 })?;
                     }
                     if fresh && s.magnify {
-                        holder.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: self.ground(cx, r.h), Z: 0.0 })?;
+                        let (gx, gy) = self.ground(cx, r);
+                        holder.SetCenterPoint(Vector3 { X: gx, Y: gy, Z: 0.0 })?;
                         if cx.st.zoom_on() && !cx.motion.reduced {
                             let b = &cx.st.cfg.bar.buttons;
                             cx.lens.attach(&holder.cast()?, b.reach as f32 * k, 1.0 + b.zoom as f32 / 100.0)?;
@@ -535,17 +536,18 @@ impl Page {
     }
 
     /// The side of a picture that is towards the edge of the screen.
-    fn ground(&self, cx: &Cx, h: f32) -> f32 {
-        if cx.st.edge(cx.ctx.monitor) == Edge::Bottom {
-            h
-        } else {
-            0.0
+    fn ground(&self, cx: &Cx, r: Rect) -> (f32, f32) {
+        match cx.st.edge(cx.ctx.monitor) {
+            Edge::Bottom => (r.w / 2.0, r.h),
+            Edge::Top => (r.w / 2.0, 0.0),
+            Edge::Left => (0.0, r.h / 2.0),
+            Edge::Right => (r.w, r.h / 2.0),
         }
     }
     /// Let a picture feel what happened to it.
     pub fn poke(&self, cx: &Cx, key: &str, p: Poke) -> Result<()> {
         let Some((_, l)) = self.sprites.get(key).and_then(|l| l.pic.as_ref()) else { return Ok(()) };
-        let up = if cx.st.edge(cx.ctx.monitor) == Edge::Bottom { cx.scale } else { -cx.scale };
+        let up = if cx.st.edge(cx.ctx.monitor) == Edge::Bottom || cx.st.edge(cx.ctx.monitor) == Edge::Left { cx.scale } else { -cx.scale };
         let v: Visual = l.visual.cast()?;
         match p {
             _ if cx.motion.reduced => Ok(()),
@@ -559,13 +561,15 @@ impl Page {
     }
     /// The pictures come out one after another, starting at the pointer. `x` is where that is on the page.
     pub fn emerge(&self, cx: &Cx, x: f32, after: Duration) -> Result<()> {
-        let down = if cx.st.edge(cx.ctx.monitor) == Edge::Bottom { 30.0 } else { -30.0 } * cx.scale;
+        let edge = cx.st.edge(cx.ctx.monitor);
+        let vertical = edge.vertical();
+        let down = if edge == Edge::Bottom || edge == Edge::Left { 30.0 } else { -30.0 } * cx.scale;
         for l in self.sprites.values().filter(|l| l.sprite.magnify) {
             let Some((_, p)) = &l.pic else { continue };
-            let far = (l.sprite.r.cx() - x).abs();
+            let far = if vertical { (l.sprite.r.cy() - x).abs() } else { (l.sprite.r.cx() - x).abs() };
             let after = after + cx.motion.wave(far * 2.2);
             let on = cx.motion.emerge((1.0 - far / 400.0).max(0.0));
-            go(&p.visual, h!("Offset.Y"), on.map(|_| down), 0.0, on, after)?;
+            go(&p.visual, if vertical { h!("Offset.X") } else { h!("Offset.Y") }, on.map(|_| down), 0.0, on, after)?;
             scale(&p.visual, on.map(|_| 0.3), 1.0, on, after)?;
         }
         Ok(())

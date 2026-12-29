@@ -1719,12 +1719,18 @@ impl App {
     /// How far the pointer is from the edge the bar is at, if it is on that screen.
     pub fn depth(&self, s: &Overlay) -> Option<i32> {
         let (x, y) = self.pointer();
-        (util::monitor_at(x, y) == s.m.id).then_some(if self.st.edge(s.m.id) == Edge::Bottom { s.m.y + s.m.h - y } else { y - s.m.y })
+        (util::monitor_at(x, y) == s.m.id).then(|| match self.st.edge(s.m.id) {
+            Edge::Bottom => s.m.y + s.m.h - y,
+            Edge::Top => y - s.m.y,
+            Edge::Left => x - s.m.x,
+            Edge::Right => s.m.x + s.m.w - x,
+        })
     }
     /// Where along the bar the pointer is, if it is on that screen.
     fn along(&self, s: &Overlay) -> Option<f32> {
         let (x, y) = self.pointer();
-        (util::monitor_at(x, y) == s.m.id).then(|| s.point(x - s.m.x, 0).0)
+        let (px, py) = s.point(x - s.m.x, y - s.m.y);
+        (util::monitor_at(x, y) == s.m.id).then_some(if self.st.edge(s.m.id).vertical() { py } else { px })
     }
     pub fn at_edge(&self, s: &Overlay) -> bool {
         self.depth(s).is_some_and(|d| reaches_edge(d, s.scale))
@@ -2194,6 +2200,18 @@ impl App {
 
     // Things that happen to the user.
 
+    fn mark_zalo_notified(&mut self) {
+        let active = self.st.active;
+        let windows: Vec<isize> = self.st.wins.iter().filter(|w| self.st.is_zalo_window(w) && w.hwnd != active).map(|w| w.hwnd).collect();
+        let mut changed = false;
+        for h in windows {
+            changed |= self.st.attention.insert(h);
+        }
+        if changed {
+            self.dirty |= topic::APPS;
+        }
+    }
+
     fn notes(&mut self, e: notify::Event) {
         match e {
             notify::Event::Denied => self.st.notes_denied = true,
@@ -2204,6 +2222,9 @@ impl App {
                 let notes = &self.st.notes;
                 self.st.icons.borrow_mut().retain(|k, _| k.strip_prefix(FACE).is_none_or(|p| notes.iter().any(|n| n.face.as_ref().is_some_and(|f| f.path == p))));
                 let fresh: Vec<_> = self.st.notes.iter().filter(|n| new.contains(&n.id) && !self.st.cfg.alerts.muted.contains(&n.aumid)).cloned().collect();
+                if fresh.iter().any(|n| self.st.is_zalo_note(n)) {
+                    self.mark_zalo_notified();
+                }
                 for n in fresh.into_iter().rev() {
                     self.toast(n);
                 }
@@ -2353,6 +2374,10 @@ impl App {
                 }
                 let exe = self.st.tray.iter().find(|i| i.hwnd == hwnd).and_then(|i| util::process_path(tray::owner_pid(i))).unwrap_or_default();
                 let id = self.st.apps.iter().find(|a| a.target.eq_ignore_ascii_case(&exe)).map_or(exe, |a| a.id.clone());
+                let zalo = self.st.is_zalo_name(&id) || self.st.is_zalo_name(&self.st.app_name(&id)) || self.st.is_zalo_name(&title);
+                if zalo {
+                    self.mark_zalo_notified();
+                }
                 if !self.st.cfg.alerts.muted.contains(&id) {
                     let app = self.st.app_name(&id);
                     self.toast(notify::Note { id: 0, app, aumid: id, title, body, at: util::now(), face: None, link: None });

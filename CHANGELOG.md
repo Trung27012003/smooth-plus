@@ -1,5 +1,27 @@
 # Changes
 
+## 1.0.46 - Smooth Plus by Zn1ght
+
+### English
+
+- Add vertical Dock layouts on the left and right screen edges alongside bottom and top placement. App icons, widgets, tray buttons and the clock stack upright without cutting icons or text, and panels open beside the Dock.
+- Add Left and Right choices to Dock placement and Settings search.
+
+### Vietnamese
+
+- Thêm bố cục Dock dọc ở cạnh trái và phải bên cạnh vị trí dưới và trên. Icon ứng dụng, widget, nút system tray và đồng hồ xếp dọc giữ nguyên chiều, không bị cắt icon hay chữ; các panel mở sang bên cạnh Dock.
+- Thêm lựa chọn Trái và Phải vào vị trí Dock và tìm kiếm trong Cài đặt.
+
+## 1.0.45 - Smooth Plus by Zn1ght
+
+### English
+
+- Show a red notification dot at the top-right of the Zalo app icon when Zalo sends a notification or balloon alert, clearing it once Zalo is brought to the front.
+
+### Vietnamese
+
+- Hiện chấm đỏ báo thông báo ở góc trên bên phải icon Zalo khi Zalo gửi thông báo hoặc cảnh báo khay hệ thống; chấm đỏ tự tắt khi đưa Zalo lên trước.
+
 ## 1.0.44 - Smooth Plus by Zn1ght
 
 ### English

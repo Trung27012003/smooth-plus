@@ -26,7 +26,13 @@ pub(super) fn chevron(f: &mut Flow, st: &State, ctx: Ctx) {
         s.detail = icons.overflow.len().to_string();
         s.alt = Act::Open(What::Settings(Page::SystemTray));
         s.drag = Some(super::system_tray::status_drag(StatusItem::Overflow));
-        ui.out.sprites.push(Sprite { key: "overflow".into(), r: at, draw: Drawn::Chevron(st.edge(ctx.monitor) == Edge::Bottom), magnify: false });
+        let draw = match st.edge(ctx.monitor) {
+            Edge::Bottom => Drawn::Chevron(true),
+            Edge::Top => Drawn::Chevron(false),
+            Edge::Left => Drawn::Glyph(g::RIGHT, 12.0, ui.c.text),
+            Edge::Right => Drawn::Glyph(g::LEFT, 12.0, ui.c.text),
+        };
+        ui.out.sprites.push(Sprite { key: "overflow".into(), r: at, draw, magnify: false });
     };
     f.add(32.0, draw);
 }

@@ -12,6 +12,19 @@ pub(super) fn preview(l: &mut List) {
     let p = &mut l.ui.p;
     p.fill(r, 14.0, pal.well);
     let track = r.inset(12.0, 0.0);
+    if st.edge(ctx.monitor).vertical() {
+        let k = track.h / ctx.h;
+        for (i, tile) in &list {
+            let w = if *i == Island::Apps { 16.0 } else { 12.0 };
+            let bar = rect(track.cx() - w / 2.0, track.y + tile.y * k, w, (tile.h * k - 1.0).max(3.0));
+            p.fill(bar, 5.0, if *i == Island::Apps { pal.accent } else { pal.dim });
+        }
+        p.fill(rect(track.x + 4.0, track.cy(), track.w - 8.0, 1.0), 0.5, pal.text.alpha(0.7));
+        if let Some((_, apps)) = list.iter().find(|(i, _)| *i == Island::Apps && st.cfg.bar.center_apps) {
+            p.circle(track.right() - 6.0, track.y + apps.cy() * k, 3.0, pal.accent);
+        }
+        return;
+    }
     let k = track.w / ctx.w;
     for (i, tile) in &list {
         let h = if *i == Island::Apps { 18.0 } else { 14.0 };

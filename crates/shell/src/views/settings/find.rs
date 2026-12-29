@@ -45,7 +45,7 @@ fn results(query: &str) -> Vec<(Page, &'static str, Option<Island>)> {
         (Bar, "Taskbar style", "thanh liền ngăn vạch ô rời"),
         (Bar, "Space between tiles", "khoảng cách nút"),
         (Bar, "Lock dragging on the taskbar", "kéo thả thứ tự sắp xếp order drag"),
-        (Bar, "Place on the screen", "cạnh trên dưới top bottom"),
+        (Bar, "Place on the screen", "cạnh trên dưới trái phải dọc top bottom left right vertical"),
         (Bar, "Hide by itself", "auto hide tự động ẩn ghim dock luôn hiện ẩn trong app"),
         (Bar, "On every screen", "monitor màn hình"),
         (Bar, "App icons across screens", "nhiều màn hình multi monitor taskbar icon ứng dụng cửa sổ all taskbars main open window"),

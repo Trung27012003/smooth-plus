@@ -913,6 +913,24 @@ impl State {
     pub fn alert(&self, t: &Task) -> bool {
         t.windows.iter().any(|w| self.attention.contains(w)) || !t.windows.is_empty() && self.t3().is_some_and(|a| a.id == t.id) && self.agents.iter().flatten().any(|a| a.phase.waits())
     }
+    /// Whether a window or text belongs to Zalo.
+    pub fn is_zalo_name(&self, s: &str) -> bool {
+        s.to_lowercase().contains("zalo")
+    }
+    pub fn is_zalo_window(&self, w: &os::wins::Win) -> bool {
+        self.is_zalo_name(&w.aumid) || self.is_zalo_name(&w.exe) || self.is_zalo_name(&w.title) && w.exe.is_empty()
+    }
+    pub fn is_zalo_task(&self, t: &Task) -> bool {
+        self.is_zalo_name(&t.id)
+            || self.is_zalo_name(&self.app_name(&t.id))
+            || self.app(&t.id).is_some_and(|a| self.is_zalo_name(&a.target) || self.is_zalo_name(&a.name))
+            || t.windows.iter().any(|h| self.wins.iter().find(|w| w.hwnd == *h).is_some_and(|w| self.is_zalo_window(w)))
+            || t.windows.iter().any(|h| self.owner.get(h).is_some_and(|id| self.is_zalo_name(id) || self.is_zalo_name(&self.app_name(id))))
+    }
+    pub fn is_zalo_note(&self, n: &os::notify::Note) -> bool {
+        let sender = self.sender(n);
+        self.is_zalo_name(&n.app) || self.is_zalo_name(&n.aumid) || self.is_zalo_name(&sender) || self.app(&sender).is_some_and(|a| self.is_zalo_name(&a.target) || self.is_zalo_name(&a.name))
+    }
     /// An event starting within the hour.
     fn next_event(&self) -> Option<usize> {
         self.events.iter().position(|e| !e.all_day && e.start >= self.now - 300 && e.start <= self.now + 3600)
@@ -994,5 +1012,21 @@ mod tests {
             assert_eq!((v.len(), v[0].0, v[0].1), (1, day.at(0), day.add(1).at(0)));
         }
         assert!(st.agenda(d.add(2)).is_empty());
+    }
+    #[test]
+    fn zalo_notification_targets_zalo_windows_only() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: smooth_core::config::Lang::En, accent: None });
+        st.wins.push(os::wins::Win { hwnd: 7, title: "Zalo".into(), aumid: String::new(), exe: r"C:\Users\PC\AppData\Local\Programs\Zalo\Zalo.exe".into(), pid: 1, minimized: false, monitor: 1 });
+        st.wins.push(os::wins::Win { hwnd: 8, title: "Chrome".into(), aumid: "Chrome".into(), exe: r"C:\Chrome\chrome.exe".into(), pid: 1, minimized: false, monitor: 1 });
+        st.owner.insert(7, "Zalo.exe".into());
+        assert!(st.is_zalo_window(&st.wins[0]));
+        assert!(!st.is_zalo_window(&st.wins[1]));
+        let task = |id: &str, windows: &[isize]| Task { id: id.into(), windows: windows.to_vec(), pinned: false };
+        assert!(st.is_zalo_task(&task("Zalo.exe", &[7])));
+        assert!(!st.is_zalo_task(&task("chrome", &[8])));
+        let note = |app: &str, aumid: &str| os::notify::Note { id: 1, app: app.into(), aumid: aumid.into(), title: "New message".into(), body: "hello".into(), at: 0, face: None, link: None };
+        assert!(st.is_zalo_note(&note("Zalo", "Zalo")));
+        assert!(st.is_zalo_note(&note("", "com.vng.zalo")));
+        assert!(!st.is_zalo_note(&note("Chrome", "Chrome")));
     }
 }

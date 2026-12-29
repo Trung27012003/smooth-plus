@@ -30,10 +30,11 @@ pub(super) struct Flow<'u, 'a, 'p> {
     c: Palette,
     x: f32,
     h: f32,
+    pub(super) vertical: bool,
 }
 impl<'a, 'p> Flow<'_, 'a, 'p> {
     pub(super) fn add(&mut self, w: f32, f: impl FnOnce(&mut Ui<'a, 'p>, Rect)) {
-        let r = rect(self.x, 0.0, w, self.h);
+        let r = if self.vertical { rect(0.0, self.x, self.h, w) } else { rect(self.x, 0.0, w, self.h) };
         if let Some(ui) = &mut self.ui {
             f(ui, r);
         }
@@ -52,6 +53,22 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
         let cells: Vec<_> = ui.out.spots.iter().skip(spots).enumerate().map(|(n, spot)| (spots + n, spot.r, smooth_core::tray::dock_rank(order, spot.drag.as_deref()))).collect();
         let mut sorted = cells.clone();
         sorted.sort_by_key(|(_, _, rank)| *rank);
+        if self.vertical {
+            let Some(mut y) = cells.iter().map(|(_, r, _)| r.y).min_by(f32::total_cmp) else { return };
+            let mut shifts = vec![];
+            for (index, r, _) in sorted {
+                let dy = y - r.y;
+                ui.out.spots[index].r.y = y;
+                shifts.push((r, dy));
+                y += r.h;
+            }
+            for sprite in ui.out.sprites.iter_mut().skip(sprites) {
+                if let Some((_, dy)) = shifts.iter().find(|(r, _)| (r.y..r.bottom()).contains(&sprite.r.cy())) {
+                    sprite.r.y += dy;
+                }
+            }
+            return;
+        }
         let Some(mut x) = cells.iter().map(|(_, r, _)| r.x).min_by(f32::total_cmp) else { return };
         let mut shifts = vec![];
         for (index, r, _) in sorted {
@@ -81,7 +98,7 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
 
 pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
     let h = if i == Island::Pill { pill_height(st) } else { st.cfg.bar.height() };
-    let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h };
+    let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h, vertical: st.edge(ctx.monitor).vertical() };
     island(&mut f, st, ctx, i);
     (f.x.ceil(), h)
 }
@@ -92,11 +109,13 @@ pub fn pill_height(st: &State) -> f32 {
     }
 }
 pub fn draw(ui: &mut Ui, i: Island) {
-    let (st, ctx, c, h) = (ui.st, ui.ctx, ui.c, ui.p.area().h);
+    let (st, ctx, c) = (ui.st, ui.ctx, ui.c);
+    let vertical = st.edge(ctx.monitor).vertical();
+    let h = if vertical { ui.p.area().w } else { ui.p.area().h };
     let sh = ui.p.shared();
     if let Some(whole) = whole(st, i) {
         let a = ui.p.area();
-        let s = ui.spot(a, &whole.0, a.h / 2.0, whole.1);
+        let s = ui.spot(a, &whole.0, a.h.min(a.w) / 2.0, whole.1);
         s.alt = Act::Open(What::Menu(Menu::Tile(i)));
         s.detail = detail(st, i);
         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
@@ -122,7 +141,8 @@ pub fn draw(ui: &mut Ui, i: Island) {
     if !i.fixed() && !i.system() && (st.cfg.bar.geometry.min_width.contains_key(&i) || st.cfg.bar.geometry.max_width.contains_key(&i) || st.cfg.bar.geometry.priority.contains_key(&i)) {
         let room = ui.p.area();
         let natural = size(st, sh, ctx, i).0;
-        if natural > room.w + 0.5 {
+        let room_len = if vertical { room.h } else { room.w };
+        if natural > room_len + 0.5 {
             let glyph = match i {
                 Island::Network => g::NETWORK,
                 Island::Memory => g::MEMORY,
@@ -139,9 +159,9 @@ pub fn draw(ui: &mut Ui, i: Island) {
             }
             return;
         }
-        x = (room.w - natural) / 2.0;
+        x = (room_len - natural) / 2.0;
     }
-    island(&mut Flow { ui: Some(ui), sh, c, x, h }, st, ctx, i);
+    island(&mut Flow { ui: Some(ui), sh, c, x, h, vertical }, st, ctx, i);
 }
 
 /// What an island says, in words.
@@ -499,6 +519,24 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::Status => return super::system_tray::bar(f, st, ctx),
         _ => {}
     }
+    if f.vertical {
+        let glyph = match i {
+            Island::Memory => g::MEMORY,
+            Island::Cpu => g::CPU,
+            Island::Disk => g::DISK,
+            Island::Network => g::NETWORK,
+            Island::Media => g::HEADPHONES,
+            Island::Timer => g::TIMER,
+            Island::Ai => g::BOLT,
+            Island::Github => g::CODE,
+            Island::ScreenTime => g::TIMER,
+            _ => g::PICTURE,
+        };
+        f.add(f.h, |ui, r| {
+            ui.p.icon(glyph, r, 16.0, c.dim);
+        });
+        return;
+    }
     f.gap(10.0);
     match i {
         Island::Memory | Island::Cpu => usage(f, st, i == Island::Cpu),
@@ -609,7 +647,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         s.pic = Some(START.into());
     });
     // The search box on the bar is typed into directly; its results appear above the bar.
-    if bar.search_shown(ctx.w) {
+    if !f.vertical && bar.search_shown(ctx.w) {
         f.add(Bar::SEARCH_SLOT, |ui, r| {
             let active = ui.st.bar_search;
             let q = r.center((Bar::SEARCH_SLOT - 8.0).min(150.0), (r.h - 8.0).min(30.0));
@@ -670,6 +708,11 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                 }
             };
             ui.out.sprites.push(Sprite { key: t.id.clone(), r: icon, draw, magnify: true });
+            if alert && st.is_zalo_task(t) && !st.cfg.context.presentation {
+                let size = (icon.w * 0.30).clamp(6.0, 8.0);
+                let dot = rect(icon.right() - size * 0.72, icon.y - size * 0.28, size, size);
+                ui.out.sprites.push(Sprite { key: format!("notice:{}", t.id), r: dot, draw: Drawn::Dot(c.bad), magnify: false });
+            }
             if t.windows.is_empty() || cfg.indicator == Indicator::Off {
                 return;
             }
@@ -772,6 +815,15 @@ pub fn shot_place(st: &State) -> Option<Rect> {
 
 fn pill(f: &mut Flow, st: &State) {
     let c = f.c;
+    if f.vertical {
+        f.add(f.h, |ui, r| {
+            ui.p.icon(g::HOME, r, 19.0, c.text);
+            if st.pill() != Pill::Idle {
+                ui.p.circle(r.cx() + 9.0, r.cy() - 9.0, 3.0, c.accent);
+            }
+        });
+        return;
+    }
     if st.cfg.bar.home_tile.mode == HomeMode::Icon && !matches!(st.pill(), Pill::Shot | Pill::Toast | Pill::Volume | Pill::Code) {
         f.add(st.cfg.bar.home_height(), |ui, r| {
             ui.p.icon(g::HOME, r, 19.0, c.text);

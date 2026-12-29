@@ -117,8 +117,9 @@ impl App {
         if self.screens[n].side == Side::Here || self.waiting(Tick::Reveal) || !self.edge_ok(self.screens[n].m.id) {
             return;
         }
-        let x = self.screens[n].point(self.last.0 - self.screens[n].m.x, 0).0;
-        self.screens[n].touched(&self.st, self.motion, x);
+        let (x, y) = self.screens[n].point(self.last.0 - self.screens[n].m.x, self.last.1 - self.screens[n].m.y);
+        let along = if self.st.edge(self.screens[n].m.id).vertical() { y } else { x };
+        self.screens[n].touched(&self.st, self.motion, along);
         self.after(Tick::Reveal, 30);
     }
     fn moved(&mut self, h: isize, x: i32, y: i32) {
@@ -194,8 +195,13 @@ impl App {
                         let screen = &self.screens[n];
                         let second = screen.ctx.second_row(*i);
                         let row = screen.bar.iter().filter(|(kind, _)| screen.ctx.second_row(*kind) == second && (*kind != Island::Pill || self.st.home_in_row())).map(|(kind, s)| (*kind, s.rect));
-                        let Some(mut drag) = IslandDrag::new(*i, row, *px, self.st.tray_right(self.screens[n].m.id)) else { return };
-                        drag.move_pointer(x);
+                        let vertical = self.st.edge(screen.m.id).vertical();
+                        let Some(mut drag) =
+                            (if vertical { IslandDrag::new_vertical(*i, row, *py, self.st.tray_right(screen.m.id)) } else { IslandDrag::new(*i, row, *px, self.st.tray_right(screen.m.id)) })
+                        else {
+                            return;
+                        };
+                        drag.move_pointer(if vertical { y } else { x });
                         self.st.arranging = None;
                         self.shown.held = Some((screen.m.id, drag));
                         self.hide_tip();
@@ -290,7 +296,8 @@ impl App {
                     return self.let_go();
                 }
                 if let Some((_, drag)) = self.shown.held.as_mut() {
-                    drag.move_pointer(x);
+                    let along = if self.st.edge(self.screens[n].m.id).vertical() { y } else { x };
+                    drag.move_pointer(along);
                     self.dirty |= topic::VIEW;
                 }
             }
@@ -431,8 +438,8 @@ impl App {
         self.pointer = at.map(|(x, y)| (win, x, y));
         let over_apps = matches!(hit, Some((_, Slot::Bar(Island::Apps), _)));
         if hit == self.hover {
-            if let (true, Some((x, _))) = (over_apps, at) {
-                self.screens[n].lens_to(x);
+            if let (true, Some((x, y))) = (over_apps, at) {
+                self.screens[n].lens_to(if self.st.edge(self.screens[n].m.id).vertical() { y } else { x });
             }
             return;
         }
@@ -470,7 +477,8 @@ impl App {
                 self.screens[n].lift(&self.st, i, true, self.motion);
             }
             if over_apps && !matches!(was, Some((w, Slot::Bar(Island::Apps), _)) if w == win) {
-                self.screens[n].magnify(at.map(|a| a.0), self.motion);
+                let vertical = self.st.edge(self.screens[n].m.id).vertical();
+                self.screens[n].magnify(at.map(|a| if vertical { a.1 } else { a.0 }), self.motion);
             }
         }
         win::text_cursor(spot.as_ref().is_some_and(|s| s.role == Role::Field));
@@ -783,7 +791,8 @@ impl App {
             Grab::Island => {
                 if let Some((source, mut drag)) = self.shown.held.take() {
                     if button == Button::Left && source == monitor && !util::pressed(VK_ESCAPE) && !self.st.cfg.bar.lock_order {
-                        drag.move_pointer(x);
+                        let along = if self.st.edge(self.screens[n].m.id).vertical() { y } else { x };
+                        drag.move_pointer(along);
                         let (item, target) = (drag.item(), drag.target());
                         if item != target {
                             self.set(|c| c.bar.move_to(item, target));
@@ -958,13 +967,17 @@ impl App {
         let py = source.m.y + (y * source.scale).round() as i32;
         let Some(screen) = self.screen(util::monitor_at(px, py)) else { return };
         let (x, y) = screen.point(px - screen.m.x, py - screen.m.y);
+        let edge = self.st.edge(screen.ctx.monitor);
+        let vertical = edge.vertical();
+        let along = if vertical { y } else { x };
+        let center = |r: Rect| if vertical { r.cy() } else { r.cx() };
         let hit = screen.hit(&self.st, x, y);
         let mut row: Vec<_> = [Island::Status, Island::Tray]
             .into_iter()
             .filter_map(|i| screen.surface(Slot::Bar(i)))
             .flat_map(|surface| surface.page.out.spots.iter().filter_map(|spot| Some((spot.drag.clone()?, spot.r.offset(surface.rect.x, surface.rect.y)))))
             .collect();
-        row.sort_by(|a, b| a.1.x.total_cmp(&b.1.x));
+        row.sort_by(|a, b| if vertical { a.1.y.total_cmp(&b.1.y) } else { a.1.x.total_cmp(&b.1.x) });
         let mut dock_live = vec![];
         for (key, _) in &row {
             if !dock_live.contains(key) {
@@ -972,13 +985,16 @@ impl App {
             }
         }
         let dock_target = match hit {
-            Some((slot @ Slot::Bar(Island::Status | Island::Tray), Some(place))) => screen.spot(slot, place).and_then(|(spot, r)| Some((spot.drag.clone()?, x > r.cx()))),
+            Some((slot @ Slot::Bar(Island::Status | Island::Tray), Some(place))) => screen.spot(slot, place).and_then(|(spot, r)| Some((spot.drag.clone()?, along > center(r)))),
             _ => None,
         }
-        .or_else(|| row.iter().find(|(_, r)| x < r.cx()).map(|(key, _)| (key.clone(), false)).or_else(|| row.last().map(|(key, _)| (key.clone(), true))));
-        let on_bar = match self.st.edge(screen.ctx.monitor) {
-            smooth_core::config::Edge::Top => (0.0..crate::layout::strip(&self.st, screen.ctx)).contains(&y),
-            smooth_core::config::Edge::Bottom => (screen.ctx.h - crate::layout::strip(&self.st, screen.ctx)..screen.ctx.h).contains(&y),
+        .or_else(|| row.iter().find(|(_, r)| along < center(*r)).map(|(key, _)| (key.clone(), false)).or_else(|| row.last().map(|(key, _)| (key.clone(), true))));
+        let strip = crate::layout::strip(&self.st, screen.ctx);
+        let on_bar = match edge {
+            smooth_core::config::Edge::Top => (0.0..strip).contains(&y),
+            smooth_core::config::Edge::Bottom => (screen.ctx.h - strip..screen.ctx.h).contains(&y),
+            smooth_core::config::Edge::Left => (0.0..strip).contains(&x),
+            smooth_core::config::Edge::Right => (screen.ctx.w - strip..screen.ctx.w).contains(&x),
         };
         if let Some(item) = crate::views::system_tray::status_from_drag(key) {
             let into_panel = matches!(hit, Some((Slot::Pop, _))) && self.panel() == Some(&What::Overflow);
@@ -989,7 +1005,7 @@ impl App {
             let target = match hit {
                 Some((slot, Some(place))) => screen.spot(slot, place).and_then(|(s, r)| {
                     let item = crate::views::system_tray::status_from_drag(s.drag.as_deref()?)?;
-                    Some((item, x > r.cx()))
+                    Some((item, along > center(r)))
                 }),
                 _ => None,
             };
@@ -1004,7 +1020,7 @@ impl App {
         let pinned = match hit {
             Some((Slot::Pop, _)) if self.panel() == Some(&What::Overflow) => false,
             Some((Slot::Bar(i), _)) if screen.surface(Slot::Bar(i)).is_some_and(|s| matches!(s.what, What::Island(_))) => true,
-            None if on_bar && (0.0..screen.ctx.w).contains(&x) => true,
+            None if on_bar && (if vertical { (0.0..screen.ctx.h).contains(&y) } else { (0.0..screen.ctx.w).contains(&x) }) => true,
             _ => return,
         };
         if !self.st.tray.iter().any(|t| t.available() && t.pin_key == key) {
@@ -1018,7 +1034,7 @@ impl App {
             let Some((s, r)) = screen.spot(slot, place) else { return };
             if let Act::Tray(i) = s.act {
                 let Some(at) = group.iter().position(|&id| id == i) else { return };
-                before = live.get(at + usize::from(x > r.cx()));
+                before = live.get(at + usize::from(along > center(r)));
             } else if slot == Slot::Bar(Island::Status) {
                 before = live.first();
             }

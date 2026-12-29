@@ -94,14 +94,21 @@ pub struct IslandDrag {
     from: usize,
     grip: f32,
     x: f32,
+    vertical: bool,
 }
 
 impl IslandDrag {
     pub fn new(item: Island, row: impl Iterator<Item = (Island, Rect)>, press: f32, pin_tray: bool) -> Option<Self> {
+        Self::new_axis(item, row, press, pin_tray, false)
+    }
+    pub fn new_vertical(item: Island, row: impl Iterator<Item = (Island, Rect)>, press: f32, pin_tray: bool) -> Option<Self> {
+        Self::new_axis(item, row, press, pin_tray, true)
+    }
+    fn new_axis(item: Island, row: impl Iterator<Item = (Island, Rect)>, press: f32, pin_tray: bool, vertical: bool) -> Option<Self> {
         let slots: Vec<_> = row.filter(|(i, _)| !pin_tray || !i.system()).collect();
         let from = slots.iter().position(|s| s.0 == item)?;
-        let grip = press - slots[from].1.x;
-        Some(Self { slots, from, grip, x: press })
+        let grip = press - if vertical { slots[from].1.y } else { slots[from].1.x };
+        Some(Self { slots, from, grip, x: press, vertical })
     }
 
     pub fn item(&self) -> Island {
@@ -113,28 +120,48 @@ impl IslandDrag {
     }
 
     pub fn target(&self) -> Island {
-        let to = crossed(self.slots.len(), self.from, self.x, |i| self.slots[i].1.cx());
+        let vertical = self.vertical;
+        let to = crossed(self.slots.len(), self.from, self.x, |i| if vertical { self.slots[i].1.cy() } else { self.slots[i].1.cx() });
         self.slots[to].0
     }
 
     /// Only the source monitor previews the move. Other monitors see the committed order on release.
     pub fn preview(&self, row: &mut [(Island, Rect)], width: f32) {
+        self.preview_axis(row, width, false);
+    }
+    pub fn preview_vertical(&self, row: &mut [(Island, Rect)], height: f32) {
+        self.preview_axis(row, height, true);
+    }
+    fn preview_axis(&self, row: &mut [(Island, Rect)], length: f32, vertical: bool) {
         let Some(from) = row.iter().position(|p| p.0 == self.item()) else { return };
         let target = self.target();
         let to = row.iter().position(|p| p.0 == target).unwrap_or(from);
-        let w = row[from].1.w;
+        let size = if vertical { row[from].1.h } else { row[from].1.w };
         if to > from {
-            let step = row[from + 1].1.x - row[from].1.x;
+            let step = if vertical { row[from + 1].1.y - row[from].1.y } else { row[from + 1].1.x - row[from].1.x };
             for (_, r) in &mut row[from + 1..=to] {
-                r.x -= step;
+                if vertical {
+                    r.y -= step;
+                } else {
+                    r.x -= step;
+                }
             }
         } else if to < from {
-            let step = row[from].1.right() - row[from - 1].1.right();
+            let step = if vertical { row[from].1.bottom() - row[from - 1].1.bottom() } else { row[from].1.right() - row[from - 1].1.right() };
             for (_, r) in &mut row[to..from] {
-                r.x += step;
+                if vertical {
+                    r.y += step;
+                } else {
+                    r.x += step;
+                }
             }
         }
-        row[from].1.x = (self.x - self.grip).clamp(0.0, (width - w).max(0.0));
+        let pos = (self.x - self.grip).clamp(0.0, (length - size).max(0.0));
+        if vertical {
+            row[from].1.y = pos;
+        } else {
+            row[from].1.x = pos;
+        }
     }
 }
 

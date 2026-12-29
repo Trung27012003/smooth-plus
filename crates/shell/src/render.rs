@@ -84,6 +84,14 @@ pub fn run(args: &[String]) -> Result<()> {
             st.cfg.bar.home_tile.select(smooth_core::config::HomeMode::Hidden);
         }
         st.color_fields();
+        if let Some(edge) = val("edge") {
+            st.cfg.bar.edge = match edge {
+                "top" => smooth_core::config::Edge::Top,
+                "left" => smooth_core::config::Edge::Left,
+                "right" => smooth_core::config::Edge::Right,
+                _ => smooth_core::config::Edge::Bottom,
+            };
+        }
         st.cfg.bar.alignment = match val("align") {
             Some("left") => Alignment::Left,
             Some("right") => Alignment::Right,
@@ -532,6 +540,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             })?;
             return Ok((w, h, bgra));
         }
+        None if st.edge(1).vertical() => (1920.0, 1080.0),
         None => (1920.0, 130.0),
         Some(x) => {
             let s = views::size(st, sh, ctx, x);
@@ -548,16 +557,21 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             None => {
                 let all = layout::islands(st, sh, &mut ctx, None);
                 let joined = st.cfg.bar.geometry.shape != smooth_core::config::BarShape::Islands;
+                let vertical = st.edge(1).vertical();
                 if joined && !all.is_empty() {
                     let (r, lines) = layout::rail(st, ctx, &all);
-                    let r = r.offset(0.0, h - ctx.h);
+                    let r = if vertical { r } else { r.offset(0.0, h - ctx.h) };
                     glass(p, st, r, &What::Island(Island::Apps));
                     for x in lines {
-                        p.fill(rect(x, r.y + 8.0, 1.0, r.h - 16.0), 0.0, st.pal.text.alpha(0.22));
+                        if vertical {
+                            p.fill(rect(r.x + 8.0, x, r.w - 16.0, 1.0), 0.0, st.pal.text.alpha(0.22));
+                        } else {
+                            p.fill(rect(x, r.y + 8.0, 1.0, r.h - 16.0), 0.0, st.pal.text.alpha(0.22));
+                        }
                     }
                 }
                 for (i, r) in all {
-                    let r = r.offset(0.0, h - ctx.h);
+                    let r = if vertical { r } else { r.offset(0.0, h - ctx.h) };
                     let what = What::Island(i);
                     if !joined || st.cfg.look.surfaces.tiles.contains_key(&i) {
                         glass(p, st, r, &what);
