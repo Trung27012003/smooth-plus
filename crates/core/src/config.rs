@@ -56,7 +56,7 @@ choice!(
 choice!(Gauge { Auto, Text, Ring, Chart, Combined });
 choice!(Rate { Auto, Kilobytes, Megabits });
 choice!(DayLabel { System, Short, Weekday, Iso, None });
-choice!(StatusItem { Weather, Privacy, Keyboard, Language, Network, Volume, Battery, Clock, Bell, TaskManager, Desktop });
+choice!(StatusItem { Weather, Privacy, Keyboard, Language, Network, Volume, Battery, Clock, Bell, Screenshot, TaskManager, Desktop });
 impl StatusItem {
     pub fn key(self) -> &'static str {
         match self {
@@ -69,6 +69,7 @@ impl StatusItem {
             StatusItem::Battery => "battery",
             StatusItem::Clock => "clock",
             StatusItem::Bell => "bell",
+            StatusItem::Screenshot => "screenshot",
             StatusItem::TaskManager => "task-manager",
             StatusItem::Desktop => "desktop",
         }
@@ -1009,6 +1010,7 @@ impl Config {
         tray.corner = tray.corner.clamp(3, 24);
         tray.utc_offset = tray.utc_offset.clamp(-12, 14);
         let had_task_manager = tray.buttons.contains(&StatusItem::TaskManager);
+        let had_screenshot = tray.buttons.contains(&StatusItem::Screenshot);
         let mut buttons = vec![];
         for &button in tray.buttons.iter().chain(StatusItem::ALL) {
             if !buttons.contains(&button) {
@@ -1020,6 +1022,14 @@ impl Config {
                 if task > desk {
                     let task = buttons.remove(task);
                     buttons.insert(desk, task);
+                }
+            }
+        }
+        if !had_screenshot {
+            if let (Some(shot), Some(task)) = (buttons.iter().position(|b| *b == StatusItem::Screenshot), buttons.iter().position(|b| *b == StatusItem::TaskManager)) {
+                if shot > task {
+                    let shot = buttons.remove(shot);
+                    buttons.insert(task, shot);
                 }
             }
         }

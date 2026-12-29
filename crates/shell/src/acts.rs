@@ -385,6 +385,12 @@ impl App {
                     let _ = wins::toggle_desktop();
                 }
             }
+            Act::Screenshot => {
+                self.close(true);
+                if !self.run.hands_off {
+                    smooth_platform::keys::screenshot();
+                }
+            }
             Act::WindowsNotifications => {
                 self.close(true);
                 if !self.run.hands_off {

@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.9 - Smooth Plus by Zn1ght
+
+### English
+
+- Add a screenshot button right of the notification bell that presses Caps Lock Ctrl Alt S
+
+### Vietnamese
+
+- Add a screenshot button right of the notification bell that presses Caps Lock Ctrl Alt S
+
 ## 1.0.8 - Smooth Plus by Zn1ght
 
 ### English

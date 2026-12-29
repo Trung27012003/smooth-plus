@@ -30,6 +30,7 @@ pub(super) fn status_avail(st: &State, item: StatusItem) -> bool {
         StatusItem::Battery => cfg.battery && st.battery.is_some(),
         StatusItem::Clock => cfg.clock,
         StatusItem::Bell => cfg.bell,
+        StatusItem::Screenshot => true,
         StatusItem::TaskManager => true,
         StatusItem::Desktop => cfg.show_desktop,
     }
@@ -69,6 +70,7 @@ pub(super) fn status_cell(ui: &mut Ui, item: StatusItem, q: Rect) {
             let quiet = st.quiet();
             (tr("Notifications"), if quiet { tr("Quiet").to_owned() } else { st.unread().to_string() }, Act::Toggle(What::Calendar), Menu::Clock)
         }
+        StatusItem::Screenshot => (tr("Screenshot"), String::new(), Act::Screenshot, Menu::Bar),
         StatusItem::TaskManager => (tr("Task Manager"), String::new(), Act::Url("taskmgr.exe".into()), Menu::Bar),
         StatusItem::Desktop => (tr("Show desktop"), String::new(), Act::Desktop, Menu::Bar),
     };
@@ -97,6 +99,7 @@ pub(super) fn status_cell(ui: &mut Ui, item: StatusItem, q: Rect) {
         }
         StatusItem::Clock => ui.p.icon(g::CLOCK, q, 15.0, c.text),
         StatusItem::Bell => ui.p.icon(if st.quiet() { g::MOON } else { g::BELL }, q, 14.0, c.text),
+        StatusItem::Screenshot => ui.p.icon(g::PICTURE, q, 15.0, c.text),
         StatusItem::TaskManager => ui.p.icon(g::TASK_MANAGER, q, 15.0, c.text),
         StatusItem::Desktop => ui.p.icon(g::HOME, q, 15.0, c.text),
     }
@@ -297,6 +300,12 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 if st.unread() > 0 && !quiet {
                     ui.p.circle(r.cx() + 6.0, r.cy() - 6.0, 3.0, ui.c.accent);
                 }
+            });
+        }
+        if item == StatusItem::Screenshot {
+            f.add(cell, |ui, r| {
+                button(ui, r, tr("Screenshot"), "", Act::Screenshot, Menu::Bar).drag = Some(status_drag(StatusItem::Screenshot));
+                ui.p.icon(g::PICTURE, r, 16.0, ui.c.text);
             });
         }
         if matches!(item, StatusItem::TaskManager | StatusItem::Desktop) {

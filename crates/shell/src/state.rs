@@ -257,6 +257,8 @@ pub enum Act {
     Keyboard(os::keyboard::Profile),
     TouchKeyboard,
     Desktop,
+    /// Press Caps Lock + Ctrl + Alt + S for the screenshot tool.
+    Screenshot,
     WindowsNotifications,
     Tray(usize),
     TrayMenu(usize),

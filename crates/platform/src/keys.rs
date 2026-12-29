@@ -255,6 +255,16 @@ pub fn notifications() {
     }
 }
 
+/// Hold Caps Lock, Ctrl and Alt and press S together, the shortcut of the screenshot tool.
+pub fn screenshot() {
+    unsafe {
+        SendInput(
+            &[press(VK_CAPITAL, false), press(VK_CONTROL, false), press(VK_MENU, false), press(VK_S, false), press(VK_S, true), press(VK_MENU, true), press(VK_CONTROL, true), press(VK_CAPITAL, true)],
+            size_of::<INPUT>() as i32,
+        );
+    }
+}
+
 /// Show the desktop, the way Windows key + D does. Explorer answers the shortcut itself;
 /// the shell's IShellDispatch4::ToggleDesktop does nothing on some Windows 11 builds.
 pub fn show_desktop() {

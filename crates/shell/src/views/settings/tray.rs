@@ -56,6 +56,7 @@ pub(super) fn order(l: &mut List) {
             Battery => tr("Battery"),
             Clock => tr("Date and time"),
             Bell => tr("Notification bell"),
+            Screenshot => tr("Screenshot"),
             TaskManager => tr("Task Manager"),
             Desktop => tr("Show desktop"),
         };
