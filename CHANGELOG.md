@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.15 - Smooth Plus by Zn1ght
+
+### English
+
+- Stop the whole status box from sinking when one of its buttons is pressed
+
+### Vietnamese
+
+- Không còn lún cả cụm trạng thái khi bấm vào một nút bên trong
+
 ## 1.0.14 - Smooth Plus by Zn1ght
 
 ### English

@@ -635,6 +635,10 @@ impl App {
     }
     /// The glass gives way a little under the finger.
     fn squeeze(&mut self, n: usize, slot: Slot, down: bool) {
+        // The status box shares one glass between many buttons; the pressed button gives way on its own in the page.
+        if matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Status | Island::Tray))) {
+            return;
+        }
         let on = if down { self.motion.feedback() } else { self.motion.bounce() };
         let island = matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(i)) if *i != Island::Apps);
         // Letting go always counts, whatever the island has become since.
