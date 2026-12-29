@@ -7,6 +7,7 @@ use smooth_core::{rect, Rect};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use windows::core::*;
 use windows::Win32::Foundation::*;
@@ -512,6 +513,12 @@ pub fn snapshot(h: isize, max_w: u32) -> Option<Pixels> {
     }
 }
 
+/// Pictures taken from windows at the moment they are minimized, before they stop drawing.
+static MINIMIZED: Mutex<Vec<(isize, Pixels)>> = Mutex::new(Vec::new());
+pub fn take_minimized_snapshots() -> Vec<(isize, Pixels)> {
+    MINIMIZED.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default()
+}
+
 /// Windows itself says a full-screen game is running.
 pub fn game_running() -> bool {
     unsafe { SHQueryUserNotificationState().is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN) }
@@ -569,6 +576,17 @@ pub fn watch(post: Post<Change>) {
             EVENT_SYSTEM_FOREGROUND => {
                 follow(h);
                 Change::Foreground
+            }
+            EVENT_SYSTEM_MINIMIZESTART => {
+                let id = crate::util::id(h);
+                if pid(h) != std::process::id() {
+                    if let Some(p) = snapshot(id, 480) {
+                        if let Ok(mut v) = MINIMIZED.lock() {
+                            v.push((id, p));
+                        }
+                    }
+                }
+                Change::List
             }
             // It may be on another screen now, which changes the list.
             EVENT_SYSTEM_MOVESIZEEND => Change::List,

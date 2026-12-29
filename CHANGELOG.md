@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.23 - Smooth Plus by Zn1ght
+
+### English
+
+- Capture preview snapshots while windows are visible and at the moment they minimize, and keep them across restarts, so minimized apps such as Chrome still show their latest content
+
+### Vietnamese
+
+- Chụp ảnh xem trước khi cửa sổ đang hiển thị và ngay lúc thu nhỏ, đồng thời lưu lại giữa các lần mở để app thu nhỏ như Chrome vẫn hiện nội dung gần nhất
+
 ## 1.0.22 - Smooth Plus by Zn1ght
 
 ### English

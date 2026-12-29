@@ -228,6 +228,8 @@ pub struct App {
     /// The dock app an outside drag rests on, and the app whose window it has already raised.
     pub(crate) drag_app: Option<(String, isize)>,
     pub(crate) drag_raised: Option<(String, isize)>,
+    /// Which visible window gets its next background preview snapshot.
+    snapshot_turn: usize,
     /// Bring what is selected into view after the next painting.
     pub reveal: bool,
     apps_at: Option<Instant>,
@@ -330,6 +332,7 @@ impl App {
             taking: None,
             drag_app: None,
             drag_raised: None,
+            snapshot_turn: 0,
             reveal: false,
             apps_at: None,
             apps_again: vec![],
@@ -344,6 +347,7 @@ impl App {
         }
         a.look();
         a.windows();
+        a.load_snapshots();
         a.build()?;
         a.take_over();
         a.bind_keys();
@@ -645,7 +649,7 @@ impl App {
                 }
                 // Keep a recent picture of what is in front, for its preview once it is minimized.
                 if !self.run.hands_off {
-                    self.capture_foreground();
+                    self.capture_look();
                 }
                 self.after(Tick::Look, 2000);
             }
@@ -1459,6 +1463,12 @@ impl App {
         self.st.wins = list;
         let live: std::collections::HashSet<isize> = self.st.wins.iter().map(|w| w.hwnd).collect();
         self.st.snapshots.borrow_mut().retain(|h, _| live.contains(h));
+        for (h, p) in wins::take_minimized_snapshots() {
+            if live.contains(&h) {
+                self.st.snapshots.borrow_mut().insert(h, Bitmap::new(p.w, p.h, p.bgra));
+                self.dirty |= topic::APPS;
+            }
+        }
         self.reproject();
         self.activated();
         if let Some(p) = &self.passing {
@@ -1853,11 +1863,53 @@ impl App {
             self.dirty |= topic::VIEW;
         }
     }
-    /// Keep a recent picture of the window in front while it is visible.
-    fn capture_foreground(&self) {
-        let h = wins::foreground();
-        if self.st.wins.iter().any(|w| w.hwnd == h && !w.minimized) {
-            self.capture_windows(vec![h]);
+    /// Keep a recent picture of the window in front and, in turn, of every other visible window,
+    /// so each has a preview ready when it is minimized.
+    fn capture_look(&mut self) {
+        let fg = wins::foreground();
+        let mut list = vec![];
+        if self.st.wins.iter().any(|w| w.hwnd == fg && !w.minimized) {
+            list.push(fg);
+        }
+        let visible: Vec<isize> = self.st.wins.iter().filter(|w| !w.minimized && w.hwnd != fg).map(|w| w.hwnd).collect();
+        if !visible.is_empty() {
+            self.snapshot_turn = self.snapshot_turn.wrapping_add(1);
+            list.push(visible[self.snapshot_turn % visible.len()]);
+        }
+        self.capture_windows(list);
+    }
+    fn load_snapshots(&mut self) {
+        let dir = file("previews");
+        let live: std::collections::HashSet<isize> = self.st.wins.iter().map(|w| w.hwnd).collect();
+        let Ok(rd) = std::fs::read_dir(&dir) else { return };
+        for e in rd.flatten() {
+            let path = e.path();
+            let Some(h) = path.file_stem().and_then(|s| s.to_str()).and_then(|s| s.parse::<isize>().ok()) else { continue };
+            if !live.contains(&h) || path.extension().and_then(|s| s.to_str()) != Some("bin") {
+                let _ = std::fs::remove_file(&path);
+                continue;
+            }
+            let Ok(data) = std::fs::read(&path) else { continue };
+            if data.len() < 8 {
+                continue;
+            }
+            let w = u32::from_le_bytes(data[0..4].try_into().unwrap());
+            let hh = u32::from_le_bytes(data[4..8].try_into().unwrap());
+            if !(1..=4096).contains(&w) || !(1..=4096).contains(&hh) || data.len() != 8 + w as usize * hh as usize * 4 {
+                continue;
+            }
+            self.st.snapshots.borrow_mut().insert(h, Bitmap::new(w, hh, data[8..].to_vec()));
+        }
+    }
+    fn save_snapshots(&self) {
+        let dir = file("previews");
+        let _ = std::fs::create_dir_all(&dir);
+        for (h, b) in self.st.snapshots.borrow().iter() {
+            let mut data = Vec::with_capacity(8 + b.bgra.len());
+            data.extend_from_slice(&b.w.to_le_bytes());
+            data.extend_from_slice(&b.h.to_le_bytes());
+            data.extend_from_slice(&b.bgra);
+            let _ = store::write_atomic(&dir.join(format!("{h}.bin")), &data);
         }
     }
     /// Take fresh pictures of these visible windows in the background, so their previews still show something when minimized.
@@ -2543,6 +2595,7 @@ impl App {
     fn leave(&mut self) {
         self.screen_time();
         self.save();
+        self.save_snapshots();
         audio::stop_listening();
         keys::stop();
         tray::stop();
