@@ -317,7 +317,8 @@ impl Overlay {
         let (glass, layer) = self.rail.as_ref().unwrap();
         if self.rail_at.as_ref() != Some(&at) {
             let r = at.0;
-            let radius = st.finish(smooth_core::appearance::Scope::Taskbar, self.m.id).radius.map_or(r.h / 2.0, |v| (v as f32).min(r.h / 2.0));
+            let thickness = if st.edge(self.m.id).vertical() { r.w } else { r.h };
+            let radius = st.finish(smooth_core::appearance::Scope::Taskbar, self.m.id).radius.map_or(thickness / 2.0, |v| (v as f32).min(thickness / 2.0));
             let size = px(r, self.scale);
             glass.move_to(Shape { rect: size, radius: radius * self.scale }, if new { None } else { motion.follow() })?;
             if !at.1.is_empty() {
@@ -712,7 +713,7 @@ impl Overlay {
                 continue;
             }
             let r = px(s.rect, k);
-            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(st, self.m.id, &s.what, s.rect.h) * k) as i32));
+            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(st, self.m.id, &s.what, s.rect.w.min(s.rect.h)) * k) as i32));
         }
         if v != self.region {
             win::region(self.input, &v);

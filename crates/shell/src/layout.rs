@@ -772,6 +772,36 @@ mod tests {
     }
 
     #[test]
+    fn popovers_open_away_from_the_edge_for_every_placement() {
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        for &edge in Edge::ALL {
+            st.cfg.bar.edge = edge;
+            let row = islands(&st, &shared(), &mut ctx, None);
+            let from = row.iter().find(|p| p.0 == Island::Status).unwrap().1;
+            let panel = popover(&st, ctx, from, (360.0, 320.0));
+            let above_panel = above(&st, ctx, from, (360.0, 320.0), 10.0);
+            match edge {
+                Edge::Left => {
+                    assert!(panel.x > from.right() && panel.right() <= ctx.w - MARGIN, "{from:?} {panel:?}");
+                    assert!(above_panel.x > from.right(), "{from:?} {above_panel:?}");
+                }
+                Edge::Right => {
+                    assert!(panel.right() < from.x && panel.right() > ctx.w / 2.0, "{from:?} {panel:?}");
+                    assert!(above_panel.right() < from.x, "{from:?} {above_panel:?}");
+                }
+                Edge::Top => {
+                    assert!(panel.y > from.bottom() && panel.y < ctx.h / 2.0, "{from:?} {panel:?}");
+                    assert!(above_panel.y > from.bottom(), "{from:?} {above_panel:?}");
+                }
+                Edge::Bottom => {
+                    assert!(panel.bottom() < from.y && panel.bottom() > ctx.h / 2.0, "{from:?} {panel:?}");
+                    assert!(above_panel.bottom() < from.y, "{from:?} {above_panel:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn popovers_clear_the_bar_on_both_edges() {
         let sh = shared();
         for (w, h) in [(1920.0, 1080.0), (1366.0, 768.0), (800.0, 600.0), (540.0, 960.0)] {

@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.48 - Smooth Plus by Zn1ght
+
+### English
+
+- Fix the vertical Dock glass theme: its corner radius now follows the Dock thickness, so divided and joined backgrounds span the whole column instead of forming a tapered shape.
+- Keep popups opening away from the Dock: to the right from the left edge, to the left from the right edge, downward from the top and upward from the bottom.
+
+### Vietnamese
+
+- Sửa lỗi giao diện kính của Dock dọc: bán kính bo góc giờ theo độ dày của Dock, nền dạng ghép hoặc liền mạch phủ hết cột thay vì bị méo thành hình thuôn nhọn.
+- Giữ chiều xổ của bảng thông tin theo đúng cạnh Dock: bên trái xổ sang phải, bên phải xổ sang trái, ở trên xổ xuống dưới và ở dưới xổ lên trên.
+
 ## 1.0.47 - Smooth Plus by Zn1ght
 
 ### English

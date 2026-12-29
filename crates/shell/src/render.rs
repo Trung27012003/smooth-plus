@@ -413,7 +413,7 @@ fn layers(gfx: &Rc<Gfx>, demo: impl Fn() -> State, mut icons: std::collections::
                 sprites.push(serde_json::json!({ "key": s.key, "at": four(s.r), "file": name }));
             }
             let view = serde_json::json!({
-                "file": file(""), "at": four(r), "radius": views::radius(&st,ctx.monitor,&what, r.h), "sprites": sprites,
+                "file": file(""), "at": four(r), "radius": views::radius(&st,ctx.monitor,&what, r.w.min(r.h)), "sprites": sprites,
                 "ring": out.ring.map(|(r, q)| serde_json::json!([r.x, r.y, r.w, r.h, q])),
                 "wave": out.wave.map(|(r, c)| serde_json::json!({ "at": four(r), "colour": hex(c) })),
                 "caret": out.caret.map(four),
@@ -450,7 +450,7 @@ fn agent(title: &str, phase: Phase) -> Agent {
 }
 
 fn glass(p: &mut Painter, st: &State, r: Rect, w: &What) {
-    let radius = views::radius(st, 1, w, r.h);
+    let radius = views::radius(st, 1, w, r.w.min(r.h));
     let pal = st.palette(w, 1);
     let f = st.finish(w.scope(), 1);
     let shadow = f.shadow.unwrap_or(if pal.dark { 100 } else { 55 }) as f32 / 100.0;
