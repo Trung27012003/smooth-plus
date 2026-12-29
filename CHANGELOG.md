@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.13 - Smooth Plus by Zn1ght
+
+### English
+
+- Add a switch in Taskbar settings to show or hide the search box next to Start
+- Start the Start menu at the left edge of the dock instead of centering it on the Start button
+
+### Vietnamese
+
+- Thêm nút bật/tắt ô tìm kiếm cạnh Start trong Cài đặt Taskbar
+- Mở menu Start bắt đầu từ mép trái của dock thay vì căn giữa vào nút Start
+
 ## 1.0.12 - Smooth Plus by Zn1ght
 
 ### English

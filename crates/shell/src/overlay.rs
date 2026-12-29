@@ -448,12 +448,16 @@ impl Overlay {
         let dock = self.bar.iter().map(|(_, s)| (s.rect.x, s.rect.right())).fold(None::<(f32, f32)>, |a, (l, r)| Some(a.map_or((l, r), |(x0, x1)| (x0.min(l), x1.max(r)))));
         let rect_of = |p: &Panel| {
             let s = views::size(st, &sh, cx.ctx, &p.what);
-            // The search results that belong to the bar's own field sit over the whole bar, not the Start button.
-            if st.bar_search && matches!(p.what, What::Start) {
+            if matches!(p.what, What::Start) {
                 if let Some((x0, x1)) = dock {
-                    let w = s.0.min((x1 - x0).max(600.0));
-                    let from = rect((x0 + x1) / 2.0, 0.0, 0.0, 0.0);
-                    return layout::popover(st, cx.ctx, from, (w, s.1));
+                    // Results from the bar's own field sit centred over the whole dock, not over the Start button.
+                    if st.bar_search {
+                        let w = s.0.min((x1 - x0).max(600.0));
+                        let from = rect((x0 + x1) / 2.0, 0.0, 0.0, 0.0);
+                        return layout::popover(st, cx.ctx, from, (w, s.1));
+                    }
+                    // The Start menu starts at the left edge of the dock instead of spilling far to the left of it.
+                    return layout::popover_at(st, cx.ctx, x0, s);
                 }
             }
             match &p.what {

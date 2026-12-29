@@ -259,6 +259,8 @@ pub struct Bar {
     pub magnify: bool,
     pub middle_click_closes: bool,
     pub labels: bool,
+    /// The search box right of Start on the bar.
+    pub search_box: bool,
     pub disk: DiskShows,
     /// App ids. `None` until the first change: then the taskbar's own pins are used.
     pub pins: Option<Vec<String>>,
@@ -540,9 +542,9 @@ impl Bar {
     pub fn app_pad(&self) -> f32 {
         2.0 * self.geometry.padding as f32 + self.start_slot()
     }
-    /// The search box needs room; on a narrow bar it gives way to apps and widgets.
+    /// The search box is switched on and has room; on a narrow bar it gives way to apps and widgets.
     pub fn search_shown(&self, width: f32) -> bool {
-        width >= 1024.0
+        self.search_box && width >= 1024.0
     }
     pub fn locked(&self, i: Island) -> bool {
         self.geometry.locked.contains(&i)
@@ -864,6 +866,7 @@ impl Default for Bar {
             magnify: true,
             middle_click_closes: false,
             labels: true,
+            search_box: true,
             disk: DiskShows::Free,
             pins: None,
             hidden_apps: vec![],
@@ -1145,6 +1148,19 @@ mod tests {
         assert_eq!(cfg.bar.widgets.cpu, Gauge::Chart);
         assert_eq!(cfg.bar.widgets.average, 1);
         assert_eq!(cfg.look.surfaces.taskbar.opacity, Some(56));
+    }
+
+    #[test]
+    fn the_search_box_can_be_switched_off_and_stays_off() {
+        let mut c = Config::default();
+        assert!(c.bar.search_box && c.bar.search_shown(1920.0));
+        c.bar.search_box = false;
+        assert!(!c.bar.search_shown(1920.0));
+        assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+        assert!(!Config::parse("[bar]\nsearch_box = false").bar.search_box);
+        // Old files without the field keep showing it, and a narrow bar still hides it.
+        assert!(Config::parse("[bar]\nmagnify = true").bar.search_box);
+        assert!(!c.bar.search_shown(1024.0) && !Config::default().bar.search_shown(900.0));
     }
 
     #[test]

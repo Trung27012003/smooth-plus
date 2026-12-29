@@ -244,11 +244,17 @@ pub fn rail(st: &State, ctx: Ctx, places: &[(Island, Rect)]) -> (Rect, Vec<f32>)
 
 /// Keep the whole row clear, even when a notification makes the pill taller.
 pub fn popover(st: &State, ctx: Ctx, from: Rect, size: (f32, f32)) -> Rect {
+    let w = size.0.min((ctx.w - 2.0 * MARGIN).max(1.0));
+    popover_at(st, ctx, from.cx() - w / 2.0, size)
+}
+
+/// A popover whose left edge starts at `left`, kept on the screen.
+pub fn popover_at(st: &State, ctx: Ctx, left: f32, size: (f32, f32)) -> Rect {
     let gap = if st.zoom_on() { 16.0 } else { 10.0 };
     let inset = strip(st, ctx) - 4.0 + (first_row_height(st) - st.cfg.bar.home_height()) + gap;
     let w = size.0.min((ctx.w - 2.0 * MARGIN).max(1.0));
     let h = size.1.min((ctx.h - inset - MARGIN).max(1.0));
-    let x = (from.cx() - w / 2.0).clamp(MARGIN, (ctx.w - w - MARGIN).max(MARGIN));
+    let x = left.clamp(MARGIN, (ctx.w - w - MARGIN).max(MARGIN));
     let y = if st.edge(ctx.monitor) == Edge::Bottom { ctx.h - inset - h } else { inset };
     rect(x, y, w, h)
 }
@@ -586,6 +592,19 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn a_start_menu_can_begin_at_the_left_edge_of_the_dock() {
+        let (ctx, st) = screen(1920.0, 1080.0);
+        let r = popover_at(&st, ctx, 318.0, (640.0, 615.0));
+        let level = popover(&st, ctx, rect(318.0, 0.0, 0.0, 0.0), (640.0, 615.0));
+        assert_eq!((r.x, r.y, r.w, r.h), (318.0, level.y, 640.0, 615.0));
+        // A dock close to the right edge still keeps the whole panel on screen.
+        let r = popover_at(&st, ctx, 1500.0, (640.0, 615.0));
+        assert_eq!(r.x, 1920.0 - 640.0 - MARGIN);
+        // And one at the left edge keeps the screen margin.
+        let r = popover_at(&st, ctx, 0.0, (640.0, 615.0));
+        assert_eq!(r.x, MARGIN);
     }
     #[test]
     fn start_and_search_share_an_anchor() {

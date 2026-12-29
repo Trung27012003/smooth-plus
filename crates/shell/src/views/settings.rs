@@ -454,6 +454,7 @@ fn rows(l: &mut List, p: Page) {
                     l.button(tr("Start + apps position"), tr("Move the app group and keep the other tiles in order"), tr("Balance sides"), Act::BalanceApps);
                 }
             }
+            l.toggle(tr("Search box on the taskbar"), tr("Next to Start, ready for typing"), cfg.bar.search_box, |c| c.bar.search_box ^= true);
             l.button(tr("Group Chrome windows"), tr("One icon per app, profile or window"), tr("Configure"), Act::Open(What::Settings(Page::Apps)));
             l.pick(tr("System tray"), "", picks!(cfg.tray.align_right, tray.align_right; tr("With taskbar") => false, tr("Right edge") => true));
             let tile = &cfg.bar.home_tile;

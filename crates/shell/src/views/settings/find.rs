@@ -36,6 +36,7 @@ fn results(query: &str) -> Vec<(Page, &'static str, Option<Island>)> {
         (Bar, "Volume popup", "thời gian âm lượng popup"),
         (Bar, "Show Home tile", "lời chào buổi tối greeting hide ẩn ô home tên"),
         (Bar, "Taskbar alignment", "căn giữa trái phải canh giữa center left right"),
+        (Bar, "Search box on the taskbar", "ô tìm kiếm o tim kiem search box dock thanh tác vụ"),
         (Bar, "System tray", "khay hệ thống ghim phải"),
         (Bar, "Second row for widgets", "hai hàng 2 dòng xuống dòng wrap"),
         (Bar, "Taskbar style", "thanh liền ngăn vạch ô rời"),
