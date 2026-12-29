@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.21 - Smooth Plus by Zn1ght
+
+### English
+
+- Show live window previews for minimized windows too, and retry a window picture that is not ready yet instead of leaving the preview empty
+
+### Vietnamese
+
+- Hiện ảnh xem trước cho cả cửa sổ đang thu nhỏ, và thử lại nếu ảnh cửa sổ chưa sẵn sàng thay vì để bản xem trước trống
+
 ## 1.0.20 - Smooth Plus by Zn1ght
 
 ### English

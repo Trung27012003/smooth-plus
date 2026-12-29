@@ -154,6 +154,8 @@ pub struct Overlay {
     lens: Lens,
     thumbs: Thumbs,
     thumbs_at: Option<Instant>,
+    /// How many times the pictures that could not be taken yet have been tried again.
+    thumbs_tries: u8,
     strip: Option<Strip>,
     pub bar: Vec<(Island, Surface)>,
     /// What takes each of them over the edge and back.
@@ -221,6 +223,7 @@ impl Overlay {
             lens: Lens::new(gfx)?,
             thumbs: Thumbs::new(show),
             thumbs_at: None,
+            thumbs_tries: 0,
             strip: None,
             bar: vec![],
             carriers: vec![],
@@ -550,8 +553,12 @@ impl Overlay {
         }
         if self.cargo.is_some() {
             self.thumbs_at = None;
+            self.thumbs_tries = 0;
             let list = self.wanted_pictures();
-            self.thumbs.show(&list, 9.0 * self.scale);
+            if !self.thumbs.show(&list, 9.0 * self.scale) && !list.is_empty() {
+                self.thumbs_tries = 1;
+                self.thumbs_at = Some(Instant::now() + Duration::from_millis(120));
+            }
         }
 
         let k = self.scale;
@@ -595,8 +602,10 @@ impl Overlay {
         if list.is_empty() {
             self.thumbs.clear();
             self.thumbs_at = None;
-        } else {
+            self.thumbs_tries = 0;
+        } else if self.thumbs_at.is_none() {
             self.thumbs_at = Some(Instant::now() + if self.sheet.is_some() { motion.content_out() / 2 } else { motion.popover() });
+            self.thumbs_tries = 0;
         }
     }
     fn wanted_pictures(&self) -> Vec<(isize, Rect)> {
@@ -937,7 +946,19 @@ impl Overlay {
         if self.thumbs_at.is_some_and(|t| now >= t) {
             self.thumbs_at = None;
             let list = self.wanted_pictures();
-            self.thumbs.show(&list, 9.0 * self.scale);
+            let complete = if list.is_empty() {
+                self.thumbs.clear();
+                true
+            } else {
+                self.thumbs.show(&list, 9.0 * self.scale)
+            };
+            // A window that is just opening or restoring may not give its picture at first; try again shortly.
+            if !complete && !list.is_empty() && self.thumbs_tries < 25 {
+                self.thumbs_tries += 1;
+                self.thumbs_at = Some(now + Duration::from_millis(120));
+            } else {
+                self.thumbs_tries = 0;
+            }
         }
         soon(self.thumbs_at);
         let panels = &self.panels;

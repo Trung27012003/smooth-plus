@@ -62,9 +62,10 @@ impl Thumbs {
         self.tree.as_ref()
     }
     /// Show exactly these windows at these places, in pixels of our window. Each is fitted inside its place.
-    pub fn show(&mut self, list: &[(isize, Rect)], radius: f32) {
+    /// Says whether every picture of the list is on screen; `false` when one could not be taken yet.
+    pub fn show(&mut self, list: &[(isize, Rect)], radius: f32) -> bool {
         if self.shown.len() == list.len() && self.shown.iter().zip(list).all(|(a, b)| a.source == b.0 && a.at == b.1) {
-            return;
+            return true;
         }
         let mut old = std::mem::take(&mut self.shown);
         for (source, at) in list {
@@ -85,6 +86,7 @@ impl Thumbs {
                 let _ = t.dev.Commit();
             }
         }
+        self.shown.len() == list.len()
     }
     pub fn clear(&mut self) {
         if self.shown.is_empty() {

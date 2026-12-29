@@ -530,20 +530,22 @@ fn preview(ui: &mut Ui, w: &Win, r: Rect, closes: bool, player: Option<&Player>)
         return;
     }
     ui.p.fill(shot, 9.0, ui.c.card);
-    if !w.minimized {
-        ui.out.thumbs.push((w.hwnd, shot));
-    } else if let Some(id) = ui.st.owner.get(&w.hwnd) {
-        if let (Some(p), Some(t), Some(cover)) = (player, &ui.st.track, &ui.st.cover) {
-            if shot.h > 24.0 && p.app.eq_ignore_ascii_case(&t.app) {
-                let side = (shot.h - 16.0).min(104.0);
-                let tint = music_color(ui.st);
-                ui.p.fill_gradient(shot, 9.0, &[(0.0, tint.alpha(0.26)), (1.0, tint.alpha(0.08))], true);
-                ui.p.image(&cover.1, shot.center(side, side), 10.0, 1.0);
-                return;
+    // A minimized window shows its app icon behind, and its live picture too when Windows gives it.
+    if w.minimized {
+        if let Some(id) = ui.st.owner.get(&w.hwnd) {
+            if let (Some(p), Some(t), Some(cover)) = (player, &ui.st.track, &ui.st.cover) {
+                if shot.h > 24.0 && p.app.eq_ignore_ascii_case(&t.app) {
+                    let side = (shot.h - 16.0).min(104.0);
+                    let tint = music_color(ui.st);
+                    ui.p.fill_gradient(shot, 9.0, &[(0.0, tint.alpha(0.26)), (1.0, tint.alpha(0.08))], true);
+                    ui.p.image(&cover.1, shot.center(side, side), 10.0, 1.0);
+                    return;
+                }
             }
+            ui.picture(&IconRef::App(id.clone()), shot.center(40.0, 40.0));
         }
-        ui.picture(&IconRef::App(id.clone()), shot.center(40.0, 40.0));
     }
+    ui.out.thumbs.push((w.hwnd, shot));
 }
 
 pub(crate) fn more(st: &State, ctx: Ctx) -> Vec<(String, Act)> {
