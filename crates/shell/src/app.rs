@@ -1457,10 +1457,16 @@ impl App {
     /// Read the list of windows and match them with apps.
     pub fn windows(&mut self) {
         let list = self.lister.list();
+        // Capture every newly seen/restored window, not just the foreground and one window
+        // every two seconds. A browser profile may be minimized before that rotation reaches it.
+        let fresh = list.iter().filter(|w| !w.minimized && !self.st.wins.iter().any(|old| old.hwnd == w.hwnd && !old.minimized)).map(|w| w.hwnd).collect();
         if list != self.st.wins {
             self.dirty |= topic::APPS;
         }
         self.st.wins = list;
+        if !self.run.hands_off {
+            self.capture_windows(fresh);
+        }
         let live: std::collections::HashSet<isize> = self.st.wins.iter().map(|w| w.hwnd).collect();
         self.st.snapshots.borrow_mut().retain(|h, _| live.contains(h));
         for (h, p) in wins::take_minimized_snapshots() {

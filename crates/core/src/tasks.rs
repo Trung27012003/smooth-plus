@@ -3,6 +3,12 @@
 /// The app that is also the desktop.
 pub const EXPLORER: &str = "Microsoft.Windows.Explorer";
 
+/// Minimized apps may give DWM only an icon. Do not let it cover a saved window picture.
+/// With no saved picture, still let DWM try its own retained thumbnail.
+pub fn live_preview(minimized: bool, cached: bool) -> bool {
+    !minimized || !cached
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Task {
     pub id: String,
@@ -150,6 +156,14 @@ pub fn own_shortcut<'a>(aumid: &str, shortcuts: &'a [Shortcut], apps: &[(&str, &
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn minimized_preview_keeps_its_saved_picture() {
+        assert!(!live_preview(true, true));
+        assert!(live_preview(true, false));
+        assert!(live_preview(false, true));
+        assert!(live_preview(false, false));
+    }
+
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
     }

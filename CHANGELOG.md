@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.24 - Smooth Plus by Zn1ght
+
+### English
+
+- Keep cached window previews visible when Chrome or another minimized app supplies only an icon to DWM, instead of letting that icon cover the saved picture
+- Capture newly discovered and restored windows immediately so their previews are ready sooner
+
+### Vietnamese
+
+- Giữ ảnh xem trước đã lưu khi Chrome hoặc app thu nhỏ chỉ trả về icon qua DWM, không để icon che mất ảnh cửa sổ
+- Chụp ảnh ngay khi phát hiện cửa sổ mới hoặc vừa khôi phục để có ảnh xem trước sớm hơn
+
 ## 1.0.23 - Smooth Plus by Zn1ght
 
 ### English

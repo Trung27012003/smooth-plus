@@ -530,8 +530,8 @@ fn preview(ui: &mut Ui, w: &Win, r: Rect, closes: bool, player: Option<&Player>)
         return;
     }
     ui.p.fill(shot, 9.0, ui.c.card);
-    // A minimized window shows its app icon behind, its last visible snapshot if there is one,
-    // and its live picture on top whenever Windows gives it.
+    // Keep the saved picture of a minimized window: Chrome's DWM thumbnail may be only an icon,
+    // even when registration succeeds. Live pictures are safe again once the window is restored.
     if w.minimized {
         if let (Some(p), Some(t), Some(cover)) = (player, &ui.st.track, &ui.st.cover) {
             if shot.h > 24.0 && p.app.eq_ignore_ascii_case(&t.app) {
@@ -544,6 +544,7 @@ fn preview(ui: &mut Ui, w: &Win, r: Rect, closes: bool, player: Option<&Player>)
         }
     }
     let snapshot = ui.st.snapshots.borrow().get(&w.hwnd).cloned();
+    let live = smooth_core::tasks::live_preview(w.minimized, snapshot.is_some());
     if let Some(b) = snapshot {
         let k = (shot.w / b.w as f32).min(shot.h / b.h as f32).min(1.0);
         let q = shot.center(b.w as f32 * k, b.h as f32 * k);
@@ -553,7 +554,9 @@ fn preview(ui: &mut Ui, w: &Win, r: Rect, closes: bool, player: Option<&Player>)
             ui.picture(&IconRef::App(id.clone()), shot.center(40.0, 40.0));
         }
     }
-    ui.out.thumbs.push((w.hwnd, shot));
+    if live {
+        ui.out.thumbs.push((w.hwnd, shot));
+    }
 }
 
 pub(crate) fn more(st: &State, ctx: Ctx) -> Vec<(String, Act)> {
