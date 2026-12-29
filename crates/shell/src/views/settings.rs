@@ -455,6 +455,21 @@ fn rows(l: &mut List, p: Page) {
                 Hide::Covered => l.note(tr("The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume.")),
                 Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
             }
+            let on_screens = |v| {
+                Rc::new(move |c: &mut Config| {
+                    c.bar.apps_on = v;
+                    c.bar.all_screens = true;
+                }) as Change
+            };
+            l.pick(
+                tr("App icons across screens"),
+                tr("On the bar of each screen"),
+                &[
+                    (tr("All taskbars"), cfg.bar.apps_on == AppsOn::Everywhere, on_screens(AppsOn::Everywhere)),
+                    (tr("Main taskbar + open window"), cfg.bar.apps_on == AppsOn::MainAndOwn, on_screens(AppsOn::MainAndOwn)),
+                    (tr("Only the open window's taskbar"), cfg.bar.apps_on == AppsOn::Own, on_screens(AppsOn::Own)),
+                ],
+            );
             geometry::preview(l);
             l.pick(tr("Taskbar alignment"), "", picks!(cfg.bar.alignment, bar.alignment; tr("Left") => Alignment::Left, tr("Center") => Alignment::Center, tr("Right") => Alignment::Right));
             if cfg.bar.alignment == Alignment::Center {
@@ -526,13 +541,6 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Position"));
             l.pick(tr("Place on the screen"), "", picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top));
             l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
-            if cfg.bar.all_screens {
-                l.pick(
-                    tr("Open apps"),
-                    tr("On the bar of each screen"),
-                    picks!(cfg.bar.apps_on, bar.apps_on; tr("All") => AppsOn::Everywhere, tr("All on main") => AppsOn::MainAndOwn, tr("Only its own") => AppsOn::Own),
-                );
-            }
             l.toggle(tr("Floating panels"), tr("Open panels without moving the icons on the bar"), cfg.bar.floating_panels, |c| c.bar.floating_panels ^= true);
             l.section(tr("Apps"));
             l.button(tr("Apps and profiles"), tr("Chrome, window groups and click actions"), tr("Configure"), Act::Open(What::Settings(Page::Apps)));

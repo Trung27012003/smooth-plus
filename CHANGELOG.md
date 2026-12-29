@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.41 - Smooth Plus by Zn1ght
+
+### English
+
+- Put the three multi-monitor app icon modes directly below Dock visibility in Taskbar settings: All taskbars, Main taskbar + open window, and Only the open window's taskbar. Choosing a mode enables bars on every screen and removes the duplicate control from Position.
+
+### Vietnamese
+
+- Đưa 3 chế độ hiện icon ứng dụng trên nhiều màn hình lên ngay dưới Ghim/ẩn thanh Dock trong Taskbar: Tất cả Taskbar, Chính + có cửa sổ và Chỉ nơi có cửa sổ. Chọn chế độ sẽ bật thanh Dock trên mọi màn hình và bỏ mục trùng ở phần Vị trí.
+
 ## 1.0.40 - Smooth Plus by Zn1ght
 
 ### English

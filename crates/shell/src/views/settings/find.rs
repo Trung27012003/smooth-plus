@@ -48,6 +48,7 @@ fn results(query: &str) -> Vec<(Page, &'static str, Option<Island>)> {
         (Bar, "Place on the screen", "cạnh trên dưới top bottom"),
         (Bar, "Hide by itself", "auto hide tự động ẩn ghim dock luôn hiện ẩn trong app"),
         (Bar, "On every screen", "monitor màn hình"),
+        (Bar, "App icons across screens", "nhiều màn hình multi monitor taskbar icon ứng dụng cửa sổ all taskbars main open window"),
         (Apps, "Chrome", "google gộp tách profile cửa sổ group windows trình duyệt"),
         (Apps, "Edge", "gộp tách profile cửa sổ"),
         (Apps, "Brave", "gộp tách profile cửa sổ"),
