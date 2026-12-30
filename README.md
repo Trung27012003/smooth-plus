@@ -312,7 +312,7 @@ may be left out. For several accounts, give a list of these, or `{"accounts": [.
 ## Known limits
 
 - Virtual desktops and Win+Tab stay with Windows.
-- Night light and casting have no public interface, so those tiles open the page Windows has for them.
+- Night light toggles Windows' current filter directly without changing its schedule or strength. Unsupported Windows state formats report an error instead of modifying them. Casting opens the Windows page.
 - While a program that runs as administrator is in front, Windows keeps its keys from normal programs, so the Windows key and
   Alt+Tab behave as usual there.
 - Some parts have only been tested with made-up data, because the computer they were written on does not have the hardware:

@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.55 - Smooth Plus by Zn1ght
+
+### English
+
+- Toggle Windows Night Light directly from Quick settings instead of opening Windows Settings. The tile shows its current state and preserves the existing strength and schedule.
+- Reject unsupported Night Light state formats without changing them.
+
+### Vietnamese
+
+- Bấm nút Ánh sáng đêm để bật/tắt trực tiếp, không mở Cài đặt Windows. Nút hiển thị trạng thái hiện tại và giữ nguyên độ ấm cùng lịch hẹn.
+- Không sửa dữ liệu khi gặp định dạng trạng thái Ánh sáng đêm chưa được hỗ trợ.
+
 ## 1.0.54 - Smooth Plus by Zn1ght
 
 ### English

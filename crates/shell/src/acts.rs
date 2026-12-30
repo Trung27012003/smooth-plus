@@ -323,6 +323,12 @@ impl App {
                 }
             }
 
+            Act::NightLight => {
+                if let Err(e) = smooth_platform::night_light::toggle() {
+                    self.say(tr("That did not work"), &e);
+                }
+                self.dirty |= topic::VIEW;
+            }
             Act::Wifi(on) => {
                 self.st.net.wifi = Some(on);
                 let _ = self.to.net.send(net::Cmd::WifiPower(on));

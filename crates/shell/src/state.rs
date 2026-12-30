@@ -281,6 +281,7 @@ pub enum Act {
     LookForUpdate,
     Update,
     ColorPicker,
+    NightLight,
     Quit,
     RestartExplorer,
 }
