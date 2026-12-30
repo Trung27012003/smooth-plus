@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.71 - Smooth Plus by Zn1ght
+
+### English
+
+- Expand Start search with over 100 Windows Settings pages across System, Bluetooth and devices, Network and internet, Personalization, Apps, Accounts, Time and language, Gaming, Accessibility, Privacy and security, and Windows Update, with English and Vietnamese aliases such as brightness, lock screen, firewall, game mode and VPN.
+- Add Windows Settings group toggles under Settings → Start and search, below Find files, so people can switch off groups they do not need.
+
+### Vietnamese
+
+- Mở rộng tìm kiếm ở Start với hơn 100 trang Cài đặt Windows thuộc Hệ thống, Bluetooth và thiết bị, Mạng và Internet, Cá nhân hóa, Ứng dụng, Tài khoản, Thời gian và ngôn ngữ, Trò chơi, Trợ năng, Quyền riêng tư và bảo mật, Windows Update, kèm từ khóa tiếng Việt và tiếng Anh như độ sáng, màn hình khóa, tường lửa, chế độ trò chơi và VPN.
+- Thêm các nút bật tắt nhóm Cài đặt Windows trong Cài đặt → Start và tìm kiếm, ngay dưới mục Tìm tệp, để có thể tắt những nhóm không cần thiết.
+
 ## 1.0.70 - Smooth Plus by Zn1ght
 
 ### English

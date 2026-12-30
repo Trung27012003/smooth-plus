@@ -68,6 +68,7 @@ fn results(query: &str) -> Vec<(Page, &'static str, Option<Island>)> {
         (Context, "Automatic appearance", "quy tắc pin thay đổi giao diện ban đêm"),
         (General, "Language", "ngôn ngữ tiếng việt"),
         (Search, "Find files", "tìm tệp thư mục quét ổ đĩa file folder search scan"),
+        (Search, "Windows settings", "cài đặt windows nhóm settings groups system devices network personalization gaming accessibility privacy update"),
         (General, "Start with Windows", "khởi động cùng windows"),
         (About, "Uninstall", "gỡ cài đặt xóa xoá remove uninstall odinstaluj"),
         (General, "What to call you", "tên hiển thị"),

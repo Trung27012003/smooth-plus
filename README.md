@@ -133,8 +133,9 @@ shortcut); when Zalo is not running it opens the Windows Snipping Tool instead.
 Telex input method is still composing; results open centred over the dock. When the search box is focused, the search
 results replace the Start menu.
 
-**Start and search** open with the Windows key: apps, Steam games, settings, files, sums, a few words with a meaning
-of their own (`timer 10`, `yt lo-fi`, `gh rust`), and the web. A right click on an app pins it, runs it as administrator, shows where
+**Start and search** open with the Windows key: apps, Steam games, more than 100 Windows Settings pages, files, sums, a few words with a meaning
+of their own (`timer 10`, `yt lo-fi`, `gh rust`), and the web. Each Windows Settings group can be switched on or off under
+*Settings → Start and search → Windows settings*. A right click on an app pins it, runs it as administrator, shows where
 its file is, or uninstalls it. The Start menu begins at the left edge of the dock, and *All apps* keeps the 3 most recently
 installed and 3 most recently opened apps at the top.
 

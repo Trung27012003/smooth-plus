@@ -791,6 +791,24 @@ pub struct SearchCfg {
     /// Every app below the pins in Start; without it the search still finds them.
     pub all_apps: bool,
     pub start_sort: StartSort,
+    /// Which Windows Settings groups appear in Start search.
+    pub settings: SettingsSearch,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SettingsSearch {
+    pub system: bool,
+    pub devices: bool,
+    pub network: bool,
+    pub personalization: bool,
+    pub apps: bool,
+    pub accounts: bool,
+    pub time: bool,
+    pub gaming: bool,
+    pub accessibility: bool,
+    pub privacy: bool,
+    pub update: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -939,7 +957,12 @@ impl Default for WeatherCfg {
 }
 impl Default for SearchCfg {
     fn default() -> Self {
-        Self { engine: Engine::Google, files: true, recent: true, all_apps: true, start_sort: StartSort::Recommended }
+        Self { engine: Engine::Google, files: true, recent: true, all_apps: true, start_sort: StartSort::Recommended, settings: SettingsSearch::default() }
+    }
+}
+impl Default for SettingsSearch {
+    fn default() -> Self {
+        Self { system: true, devices: true, network: true, personalization: true, apps: true, accounts: true, time: true, gaming: true, accessibility: true, privacy: true, update: true }
     }
 }
 impl Default for Alerts {
@@ -1173,6 +1196,19 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn windows_settings_search_toggles_default_on_and_persist() {
+        let old = Config::parse("[search]\nfiles = false\n");
+        assert!(!old.search.files);
+        assert_eq!(old.search.settings, SettingsSearch::default());
+        assert!(old.search.settings.system && old.search.settings.accounts && old.search.settings.update);
+        let mut cfg = Config::default();
+        cfg.search.settings.gaming = false;
+        cfg.search.settings.privacy = false;
+        let restored = Config::parse(&toml::to_string_pretty(&cfg).unwrap());
+        assert_eq!(restored.search.settings, cfg.search.settings);
+        assert!(!restored.search.settings.gaming && !restored.search.settings.privacy && restored.search.settings.system);
+    }
     #[test]
     fn start_sort_and_pin_order_survive_restart_without_changing_dock_pins() {
         assert_eq!(Config::parse("").search.start_sort, StartSort::Recommended);

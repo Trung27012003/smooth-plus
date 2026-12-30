@@ -640,6 +640,19 @@ fn rows(l: &mut List, p: Page) {
                 picks!(cfg.search.engine, search.engine; "Google" => Engine::Google, "DuckDuckGo" => Engine::DuckDuckGo, "Bing" => Engine::Bing, "Brave" => Engine::Brave),
             );
             l.toggle(tr("Find files"), tr("Search file and folder names on local drives; no extra software"), cfg.search.files, |c| c.search.files ^= true);
+            l.section(tr("Windows settings"));
+            l.note(tr("Choose which Windows Settings groups appear in search results."));
+            l.toggle(tr("System"), "", cfg.search.settings.system, |c| c.search.settings.system ^= true);
+            l.toggle(tr("Bluetooth and devices"), "", cfg.search.settings.devices, |c| c.search.settings.devices ^= true);
+            l.toggle(tr("Network and internet"), "", cfg.search.settings.network, |c| c.search.settings.network ^= true);
+            l.toggle(tr("Personalization"), "", cfg.search.settings.personalization, |c| c.search.settings.personalization ^= true);
+            l.toggle(tr("Apps"), "", cfg.search.settings.apps, |c| c.search.settings.apps ^= true);
+            l.toggle(tr("Accounts"), "", cfg.search.settings.accounts, |c| c.search.settings.accounts ^= true);
+            l.toggle(tr("Time & language"), "", cfg.search.settings.time, |c| c.search.settings.time ^= true);
+            l.toggle(tr("Gaming"), "", cfg.search.settings.gaming, |c| c.search.settings.gaming ^= true);
+            l.toggle(tr("Accessibility"), "", cfg.search.settings.accessibility, |c| c.search.settings.accessibility ^= true);
+            l.toggle(tr("Privacy and security"), "", cfg.search.settings.privacy, |c| c.search.settings.privacy ^= true);
+            l.toggle("Windows Update", "", cfg.search.settings.update, |c| c.search.settings.update ^= true);
             l.section(tr("Start"));
             l.toggle(tr("Show recent files"), "", cfg.search.recent, |c| c.search.recent ^= true);
             l.toggle(tr("Show all apps"), tr("Without them only the pinned ones; search still finds everything"), cfg.search.all_apps, |c| c.search.all_apps ^= true);

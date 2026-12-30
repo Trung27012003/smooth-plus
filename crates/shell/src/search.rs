@@ -5,32 +5,173 @@ use smooth_core::i18n::tr;
 use smooth_core::removal::Remove;
 use smooth_core::{calc, quickadd, search};
 
-/// Pages of Windows settings people look for, with words they might type.
-const PAGES: &[(&str, &str, char)] = &[
-    ("Display", "ms-settings:display", g::SCREEN),
-    ("Sound", "ms-settings:sound", g::SPEAKER),
-    ("Bluetooth and devices", "ms-settings:bluetooth", g::BLUETOOTH),
-    ("Wi-Fi", "ms-settings:network-wifi", g::WIFI[4]),
-    ("Network and internet", "ms-settings:network", g::NETWORK),
-    ("Wallpaper", "ms-settings:personalization-background", g::PICTURE),
-    ("Colours", "ms-settings:personalization-colors", g::BRUSH),
-    ("Installed apps", "ms-settings:appsfeatures", g::APPS),
-    ("Default apps", "ms-settings:defaultapps", g::APPS),
-    ("Startup apps", "ms-settings:startupapps", g::APPS),
-    ("Windows Update", "ms-settings:windowsupdate", g::RESTART),
-    ("Power and sleep", "ms-settings:powersleep", g::POWER),
-    ("Storage", "ms-settings:storagesense", g::DISK),
-    ("Mouse", "ms-settings:mousetouchpad", g::SETTINGS),
-    ("Keyboard", "ms-settings:easeofaccess-keyboard", g::KEYBOARD),
-    ("Language and region", "ms-settings:regionlanguage", g::GLOBE),
-    ("Date and time", "ms-settings:dateandtime", g::CLOCK),
-    ("Printers and scanners", "ms-settings:printers", g::FILE),
-    ("Accounts", "ms-settings:yourinfo", g::PERSON),
-    ("Privacy and security", "ms-settings:privacy", g::SHIELD),
-    ("Windows Security", "windowsdefender:", g::SHIELD),
-    ("Night light", "ms-settings:nightlight", g::NIGHT),
-    ("Taskbar", "ms-settings:taskbar", g::APPS),
-    ("About this PC", "ms-settings:about", g::INFO),
+/// Groups of pages in Windows Settings, so people can switch off parts they never search for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Group {
+    System,
+    Devices,
+    Network,
+    Personalization,
+    Apps,
+    Accounts,
+    Time,
+    Gaming,
+    Accessibility,
+    Privacy,
+    Update,
+}
+impl Group {
+    fn enabled(self, s: &smooth_core::config::SettingsSearch) -> bool {
+        match self {
+            Group::System => s.system,
+            Group::Devices => s.devices,
+            Group::Network => s.network,
+            Group::Personalization => s.personalization,
+            Group::Apps => s.apps,
+            Group::Accounts => s.accounts,
+            Group::Time => s.time,
+            Group::Gaming => s.gaming,
+            Group::Accessibility => s.accessibility,
+            Group::Privacy => s.privacy,
+            Group::Update => s.update,
+        }
+    }
+}
+struct WinPage {
+    title: &'static str,
+    url: &'static str,
+    icon: char,
+    group: Group,
+    /// Other names and words people type, separated by `|`.
+    aliases: &'static str,
+}
+const fn entry(title: &'static str, url: &'static str, icon: char, group: Group, aliases: &'static str) -> WinPage {
+    WinPage { title, url, icon, group, aliases }
+}
+/// Pages of Windows Settings people look for, with words they might type.
+const PAGES: &[WinPage] = &[
+    // System
+    entry("Display", "ms-settings:display", g::SCREEN, Group::System, "brightness|do sang|screen|man hinh|resolution|do phan giai|refresh rate|tan so quet|scale|hdr"),
+    entry("Sound", "ms-settings:sound", g::SPEAKER, Group::System, "volume|am luong|am thanh|loa|speaker|audio|output|input"),
+    entry("Notifications", "ms-settings:notifications", g::BELL, Group::System, "thong bao|notification|banner"),
+    entry("Focus", "ms-settings:quiethours", g::MOON, Group::System, "do not disturb|dnd|focus assist|tap trung|khong lam phien|quiet hours"),
+    entry("Power and sleep", "ms-settings:powersleep", g::POWER, Group::System, "nguon|sleep|ngu|power mode|che do ngu|pin"),
+    entry("Battery", "ms-settings:batterysaver", g::POWER, Group::System, "pin|battery saver|tiet kiem pin|battery"),
+    entry("Storage", "ms-settings:storagesense", g::DISK, Group::System, "luu tru|storage sense|disk|o dia|dung luong|storage"),
+    entry("Multitasking", "ms-settings:multitasking", g::APPS, Group::System, "da nhiem|snap|chia man hinh|multitasking"),
+    entry("Clipboard", "ms-settings:clipboard", g::STASH, Group::System, "bo nho tam|clipboard|copy|paste|dan"),
+    entry("Remote Desktop", "ms-settings:remotedesktop", g::SCREEN, Group::System, "dieu khien tu xa|remote desktop|rdp"),
+    entry("About this PC", "ms-settings:about", g::INFO, Group::System, "thong tin pc|about|may tinh|thong so may|system info"),
+    entry("Activation", "ms-settings:activation", g::KEY, Group::System, "kich hoat|activation|ban quyen|license|product key"),
+    entry("Recovery", "ms-settings:recovery", g::RESTART, Group::System, "khoi phuc|recovery|reset pc|dat lai may"),
+    entry("Troubleshoot", "ms-settings:troubleshoot", g::SETTINGS, Group::System, "khac phuc su co|troubleshoot|sua loi"),
+    entry("Nearby sharing", "ms-settings:nearbysharing", g::LINK, Group::System, "chia se gan|nearby sharing|nearby share"),
+    entry("Projecting to this PC", "ms-settings:project", g::CAST, Group::System, "chieu man hinh|project|wireless display|miracast"),
+    entry("Optional features", "ms-settings:optionalfeatures", g::APPS, Group::System, "tinh nang tuy chon|optional features|windows features"),
+    entry("Graphics settings", "ms-settings:display-advancedgraphics", g::SPEED, Group::System, "do hoa|graphics|gpu|card man hinh"),
+    entry("Night light", "ms-settings:nightlight", g::NIGHT, Group::System, "anh sang dem|night light|blue light|loc anh sang xanh"),
+    // Bluetooth and devices
+    entry("Bluetooth and devices", "ms-settings:bluetooth", g::BLUETOOTH, Group::Devices, "bluetooth|thiet bi|devices"),
+    entry("Devices", "ms-settings:connecteddevices", g::SETTINGS, Group::Devices, "thiet bi ket noi|connected devices|devices"),
+    entry("Printers and scanners", "ms-settings:printers", g::FILE, Group::Devices, "may in|may quet|printer|scanner|printers"),
+    entry("Mouse", "ms-settings:mousetouchpad", g::SETTINGS, Group::Devices, "chuot|mouse|con tro|pointer"),
+    entry("Touchpad", "ms-settings:devices-touchpad", g::SETTINGS, Group::Devices, "touchpad|ban di dong|di dong"),
+    entry("Pen & Windows Ink", "ms-settings:pen", g::EDIT, Group::Devices, "but|pen|windows ink|viet tay|but cam ung"),
+    entry("AutoPlay", "ms-settings:autoplay", g::PLAY, Group::Devices, "tu dong phat|autoplay|usb"),
+    entry("USB", "ms-settings:usb", g::SETTINGS, Group::Devices, "usb|cong ket noi|usb settings"),
+    entry("Phones", "ms-settings:mobile-devices", g::APPS, Group::Devices, "dien thoai|phone|phone link|mobile devices"),
+    // Network and internet
+    entry("Network and internet", "ms-settings:network", g::NETWORK, Group::Network, "mang|internet|network|ket noi mang"),
+    entry("Wi-Fi", "ms-settings:network-wifi", g::WIFI[4], Group::Network, "wifi|wi-fi|mang khong day|wireless"),
+    entry("Ethernet", "ms-settings:network-ethernet", g::ETHERNET, Group::Network, "mang day|ethernet|lan|cap mang"),
+    entry("VPN", "ms-settings:network-vpn", g::SHIELD, Group::Network, "vpn|mang rieng|mang ao"),
+    entry("Proxy", "ms-settings:network-proxy", g::GLOBE, Group::Network, "proxy|may chu trung gian"),
+    entry("Dial-up", "ms-settings:network-dialup", g::GLOBE, Group::Network, "quay so|dial up|dialup"),
+    entry("Mobile hotspot", "ms-settings:network-mobilehotspot", g::WIFI[4], Group::Network, "diem truy cap|hotspot|phat wifi|chia se mang"),
+    entry("Airplane mode", "ms-settings:network-airplanemode", g::WIFI[4], Group::Network, "che do may bay|airplane mode|may bay"),
+    entry("Advanced network settings", "ms-settings:network-advancedsettings", g::NETWORK, Group::Network, "mang nang cao|advanced network|adapter|reset mang"),
+    entry("Data usage", "ms-settings:datausage", g::NETWORK, Group::Network, "dung du lieu|data usage|du lieu mang"),
+    entry("Cellular", "ms-settings:network-cellular", g::NETWORK, Group::Network, "4g|5g|sim|cellular|mang di dong"),
+    // Personalization
+    entry("Wallpaper", "ms-settings:personalization-background", g::PICTURE, Group::Personalization, "hinh nen|wallpaper|background|anh nen"),
+    entry("Colours", "ms-settings:personalization-colors", g::BRUSH, Group::Personalization, "mau sac|colors|colours|dark mode|light mode|che do toi|mau"),
+    entry("Themes", "ms-settings:themes", g::BRUSH, Group::Personalization, "chu de|themes|giao dien|theme"),
+    entry("Lock screen", "ms-settings:lockscreen", g::LOCK, Group::Personalization, "man hinh khoa|lock screen|khoa man hinh"),
+    entry("Start", "ms-settings:personalization-start", g::HOME, Group::Personalization, "menu start|start menu|man hinh start"),
+    entry("Taskbar", "ms-settings:taskbar", g::APPS, Group::Personalization, "thanh tac vu|taskbar|thanh taskbar"),
+    entry("Fonts", "ms-settings:fonts", g::TEXT, Group::Personalization, "phong chu|fonts|chu|font"),
+    entry("Touch keyboard", "ms-settings:personalization-touchkeyboard", g::KEYBOARD, Group::Personalization, "ban phim cam ung|touch keyboard|ban phim ao"),
+    // Apps
+    entry("Installed apps", "ms-settings:appsfeatures", g::APPS, Group::Apps, "app da cai|installed apps|go cai dat|uninstall|apps features"),
+    entry("Default apps", "ms-settings:defaultapps", g::APPS, Group::Apps, "app mac dinh|default apps|ung dung mac dinh"),
+    entry("Startup apps", "ms-settings:startupapps", g::APPS, Group::Apps, "app khoi dong|startup apps|khoi dong cung windows"),
+    entry("Advanced app settings", "ms-settings:advanced-apps", g::APPS, Group::Apps, "cai dat app nang cao|advanced app|alias|app execution"),
+    entry("Offline maps", "ms-settings:maps", g::GLOBE, Group::Apps, "ban do ngoai tuyen|offline maps|ban do|maps"),
+    entry("Apps for websites", "ms-settings:appsforwebsites", g::GLOBE, Group::Apps, "ung dung cho website|apps for websites|website"),
+    entry("Video playback", "ms-settings:videoplayback", g::PLAY, Group::Apps, "phat video|video playback|video"),
+    // Accounts
+    entry("Accounts", "ms-settings:yourinfo", g::PERSON, Group::Accounts, "tai khoan|account|thong tin ca nhan|your info"),
+    entry("Sign-in options", "ms-settings:signinoptions", g::LOCK, Group::Accounts, "dang nhap|mat khau|windows hello|pin|sign in|sign-in"),
+    entry("Email & accounts", "ms-settings:emailandaccounts", g::GLOBE, Group::Accounts, "email|tai khoan email|email accounts"),
+    entry("Family & other users", "ms-settings:otherusers", g::PERSON, Group::Accounts, "gia dinh|nguoi dung khac|family|other users"),
+    entry("Access work or school", "ms-settings:workplace", g::GLOBE, Group::Accounts, "cong ty|truong hoc|work|school|workplace"),
+    entry("Windows backup", "ms-settings:backup", g::RESTART, Group::Accounts, "sao luu|backup|windows backup"),
+    entry("Sync your settings", "ms-settings:sync", g::RESTART, Group::Accounts, "dong bo|sync|sync settings"),
+    // Time and language
+    entry("Language and region", "ms-settings:regionlanguage", g::GLOBE, Group::Time, "ngon ngu|khu vuc|language|region|tieng viet"),
+    entry("Date and time", "ms-settings:dateandtime", g::CLOCK, Group::Time, "ngay gio|date|time|mui gio|timezone|dong ho"),
+    entry("Keyboard", "ms-settings:typing", g::KEYBOARD, Group::Time, "ban phim|keyboard|typing|go chu|autocorrect|chinh ta"),
+    entry("Speech", "ms-settings:speech", g::SPEAKER, Group::Time, "giong noi|speech|nhan dang giong noi|voice"),
+    // Gaming
+    entry("Game Bar", "ms-settings:gaming-gamebar", g::PLAY, Group::Gaming, "xbox game bar|game bar|thanh tro choi"),
+    entry("Game Mode", "ms-settings:gaming-gamemode", g::SPEED, Group::Gaming, "game mode|che do tro choi|che do game"),
+    entry("Captures", "ms-settings:gaming-gamedvr", g::CAMERA, Group::Gaming, "ghi hinh|captures|game dvr|quay man hinh"),
+    entry("Xbox networking", "ms-settings:gaming-xboxnetworking", g::NETWORK, Group::Gaming, "mang xbox|xbox networking|nat|xbox live"),
+    // Accessibility
+    entry("Accessibility", "ms-settings:easeofaccess", g::ACCESS, Group::Accessibility, "tro nang|accessibility|ease of access"),
+    entry("Magnifier", "ms-settings:easeofaccess-magnifier", g::SEARCH, Group::Accessibility, "kinh lup|magnifier|zoom|phong to"),
+    entry("Narrator", "ms-settings:easeofaccess-narrator", g::SPEAKER, Group::Accessibility, "trinh doc man hinh|narrator|doc man hinh"),
+    entry("Colour filters", "ms-settings:easeofaccess-colorfilter", g::BRUSH, Group::Accessibility, "bo loc mau|color filters|mau"),
+    entry("Contrast themes", "ms-settings:easeofaccess-highcontrast", g::BRUSH, Group::Accessibility, "tuong phan|contrast themes|high contrast"),
+    entry("Text size", "ms-settings:easeofaccess-display", g::TEXT, Group::Accessibility, "co chu|text size|kich thuoc chu"),
+    entry("Visual effects", "ms-settings:easeofaccess-visualeffects", g::SETTINGS, Group::Accessibility, "hieu ung hinh anh|visual effects|trong suot|animation"),
+    entry("Mouse pointer", "ms-settings:easeofaccess-mousepointer", g::SETTINGS, Group::Accessibility, "con tro chuot|mouse pointer|con tro"),
+    entry("On-screen keyboard", "ms-settings:easeofaccess-keyboard", g::KEYBOARD, Group::Accessibility, "ban phim man hinh|on-screen keyboard|osk|ban phim ao"),
+    entry("Captions", "ms-settings:easeofaccess-closedcaption", g::TEXT, Group::Accessibility, "phu de|captions|live captions"),
+    entry("Mono audio", "ms-settings:easeofaccess-audio", g::SPEAKER, Group::Accessibility, "am thanh mono|mono audio|am thanh"),
+    // Privacy and security
+    entry("Privacy and security", "ms-settings:privacy", g::SHIELD, Group::Privacy, "quyen rieng tu|bao mat|privacy|security"),
+    entry("Windows Security", "windowsdefender:", g::SHIELD, Group::Privacy, "bao mat windows|windows security|defender|trung tam bao mat"),
+    entry("Virus & threat protection", "windowsdefender://threat", g::SHIELD, Group::Privacy, "virus|bao ve moi de doc|threat protection|defender"),
+    entry("Firewall & network protection", "windowsdefender://firewall", g::SHIELD, Group::Privacy, "tuong lua|firewall|bao ve mang"),
+    entry("App & browser control", "windowsdefender://appbrowser", g::SHIELD, Group::Privacy, "kiem soat ung dung|trinh duyet|app browser control|smartscreen"),
+    entry("Device security", "windowsdefender://devicesecurity", g::SHIELD, Group::Privacy, "bao mat thiet bi|device security|tpm|secure boot"),
+    entry("Location", "ms-settings:privacy-location", g::PLACE, Group::Privacy, "vi tri|location|dinh vi"),
+    entry("Camera", "ms-settings:privacy-webcam", g::CAMERA, Group::Privacy, "camera|webcam|may anh"),
+    entry("Microphone", "ms-settings:privacy-microphone", g::MIC, Group::Privacy, "microphone|mic|thu am"),
+    entry("General privacy", "ms-settings:privacy-general", g::SHIELD, Group::Privacy, "quyen rieng tu chung|general privacy|advertising id|quang cao"),
+    entry("Account info", "ms-settings:privacy-accountinfo", g::PERSON, Group::Privacy, "thong tin tai khoan|account info|ten anh dai dien"),
+    entry("Contacts", "ms-settings:privacy-contacts", g::PERSON, Group::Privacy, "danh ba|contacts|danh ba lien lac"),
+    entry("Calendar", "ms-settings:privacy-calendar", g::CALENDAR, Group::Privacy, "lich|calendar"),
+    entry("Phone calls", "ms-settings:privacy-phonecalls", g::SPEAKER, Group::Privacy, "cuoc goi|phone calls|dien thoai"),
+    entry("Call history", "ms-settings:privacy-callhistory", g::CLOCK, Group::Privacy, "lich su cuoc goi|call history"),
+    entry("Email", "ms-settings:privacy-email", g::GLOBE, Group::Privacy, "email|thu dien tu"),
+    entry("Messaging", "ms-settings:privacy-messaging", g::TEXT, Group::Privacy, "tin nhan|messaging|sms"),
+    entry("Radios", "ms-settings:privacy-radios", g::WIFI[4], Group::Privacy, "radio|song vo tuyen|radios"),
+    entry("Other devices", "ms-settings:privacy-customdevices", g::SETTINGS, Group::Privacy, "thiet bi khac|other devices|thiet bi"),
+    entry("File system", "ms-settings:privacy-broadfilesystemaccess", g::FOLDER, Group::Privacy, "he thong tep|file system|truy cap tep"),
+    entry("Background apps", "ms-settings:privacy-backgroundapps", g::APPS, Group::Privacy, "ung dung nen|background apps|chay nen"),
+    entry("Activity history", "ms-settings:privacy-activityhistory", g::CLOCK, Group::Privacy, "lich su hoat dong|activity history"),
+    entry("Search permissions", "ms-settings:search-permissions", g::SEARCH, Group::Privacy, "quyen tim kiem|windows search|search permissions|index"),
+    entry("Find my device", "ms-settings:findmydevice", g::PLACE, Group::Privacy, "tim thiet bi|find my device|dinh vi thiet bi"),
+    entry("Device encryption", "ms-settings:deviceencryption", g::LOCK, Group::Privacy, "ma hoa thiet bi|device encryption|bitlocker|ma hoa"),
+    entry("For developers", "ms-settings:developers", g::CODE, Group::Privacy, "nha phat trien|for developers|developer mode|che do phat trien"),
+    // Windows Update
+    entry("Windows Update", "ms-settings:windowsupdate", g::RESTART, Group::Update, "cap nhat windows|windows update|update|cai ban moi"),
+    entry("Update history", "ms-settings:windowsupdate-history", g::CLOCK, Group::Update, "lich su cap nhat|update history"),
+    entry("Advanced options", "ms-settings:windowsupdate-options", g::SETTINGS, Group::Update, "tuy chon nang cao|advanced options|windows update options"),
+    entry("Windows Insider Program", "ms-settings:windowsinsider", g::GLOBE, Group::Update, "insider|windows insider|ban thu nghiem"),
+    entry("Delivery optimization", "ms-settings:windowsupdate-deliveryoptimization", g::NETWORK, Group::Update, "toi uu phan phoi|delivery optimization|tai cap nhat"),
 ];
 
 fn hit(title: &str, sub: &str, icon: IconRef, kind: &'static str, act: Act, score: i32) -> Hit {
@@ -159,9 +300,13 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
             v.push(hit(tr(name), smooth_core::APP, IconRef::Glyph(glyph), tr("Command"), act, s - 30));
         }
     }
-    for (name, url, glyph) in PAGES {
-        if let Some(s) = search::score(q, tr(name)).max(search::score(q, name)) {
-            v.push(hit(tr(name), tr("Windows settings"), IconRef::Glyph(*glyph), tr("Settings"), Act::Url(url.to_string()), s - 45));
+    for p in PAGES {
+        if !p.group.enabled(&st.cfg.search.settings) {
+            continue;
+        }
+        let score = std::iter::once(tr(p.title)).chain(std::iter::once(p.title)).chain(p.aliases.split('|')).filter_map(|name| search::score(q, name)).max();
+        if let Some(s) = score {
+            v.push(hit(tr(p.title), tr("Windows settings"), IconRef::Glyph(p.icon), tr("Settings"), Act::Url(p.url.to_string()), s - 45));
         }
     }
     for w in &st.wins {
@@ -265,7 +410,7 @@ mod tests {
                 }
             }
         }
-        let mut all: Vec<String> = PAGES.iter().map(|p| p.0.to_string()).collect();
+        let mut all: Vec<String> = PAGES.iter().map(|p| p.title.to_string()).collect();
         walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
         all.retain(|t| !t.contains("\").skip"));
         assert!(all.len() > 300);
@@ -282,6 +427,56 @@ mod tests {
         for q in ["hẹn giờ 10 phút", "hen gio 10 phut", "timer 10", "minutnik 10"] {
             assert!(results(&st, q).iter().any(|h| matches!(h.act, Act::Timer(600))), "{q}");
         }
+    }
+    #[test]
+    fn expanded_windows_settings_and_aliases_are_found() {
+        let st = state();
+        let first_url = |q: &str| {
+            results(&st, q).into_iter().find_map(|h| match h.act {
+                Act::Url(u) if u.starts_with("ms-settings:") || u.starts_with("windowsdefender:") => Some(u),
+                _ => None,
+            })
+        };
+        for (q, url) in [
+            ("brightness", "ms-settings:display"),
+            ("do sang", "ms-settings:display"),
+            ("lock screen", "ms-settings:lockscreen"),
+            ("man hinh khoa", "ms-settings:lockscreen"),
+            ("firewall", "windowsdefender://firewall"),
+            ("tuong lua", "windowsdefender://firewall"),
+            ("game mode", "ms-settings:gaming-gamemode"),
+            ("narrator", "ms-settings:easeofaccess-narrator"),
+            ("vpn", "ms-settings:network-vpn"),
+            ("ban phim", "ms-settings:typing"),
+            ("cap nhat windows", "ms-settings:windowsupdate"),
+        ] {
+            assert_eq!(first_url(q).as_deref(), Some(url), "{q}");
+        }
+    }
+    #[test]
+    fn windows_settings_groups_can_be_switched_off() {
+        let mut st = state();
+        let found = |st: &State, q: &str, url: &str| results(st, q).iter().any(|h| matches!(&h.act, Act::Url(u) if u == url));
+        assert!(found(&st, "game mode", "ms-settings:gaming-gamemode"));
+        st.cfg.search.settings.gaming = false;
+        assert!(!found(&st, "game mode", "ms-settings:gaming-gamemode"));
+        assert!(found(&st, "display", "ms-settings:display"));
+        st.cfg.search.settings.system = false;
+        assert!(!found(&st, "display", "ms-settings:display"));
+        st.cfg.search.settings = smooth_core::config::SettingsSearch {
+            system: false,
+            devices: false,
+            network: false,
+            personalization: false,
+            apps: false,
+            accounts: false,
+            time: false,
+            gaming: false,
+            accessibility: false,
+            privacy: false,
+            update: false,
+        };
+        assert!(results(&st, "display").iter().all(|h| !matches!(&h.act, Act::Url(u) if u.starts_with("ms-settings:") || u.starts_with("windowsdefender:"))));
     }
     #[test]
     fn the_web_is_always_an_option() {
