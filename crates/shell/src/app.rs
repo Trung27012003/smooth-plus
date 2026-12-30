@@ -1083,6 +1083,8 @@ impl App {
                 self.dirty |= topic::PRIVACY;
             }
             Msg::Notes(e) => self.notes(e),
+            Msg::NoteOpened(note, opened) => self.note_opened(note, opened),
+            Msg::EditFailed => self.say(tr("Draw on it"), tr("That did not work")),
             Msg::Tray(e) => self.tray(e),
             Msg::Windows(wins::Change::List) => self.after(Tick::Windows, 40),
             Msg::Windows(wins::Change::Foreground) => {
@@ -2228,7 +2230,8 @@ impl App {
             notify::Event::Denied => self.st.notes_denied = true,
             notify::Event::All(v, new) => {
                 self.st.notes_denied = false;
-                self.st.notes = visible_notes(v, &mut self.dismissed_notes);
+                let snapshot = self.st.with_balloon_notes(v);
+                self.st.notes = visible_notes(snapshot, &mut self.dismissed_notes);
                 self.st.acknowledge_zalo_notes();
                 // Existing Windows notifications also affect pinned icons, including Zalo without
                 // an enumerated window. Repaint Apps even when there are no newly arrived IDs.
@@ -2376,7 +2379,7 @@ impl App {
                 self.st.tray = v;
                 self.dirty |= topic::TRAY;
             }
-            tray::Event::Balloon { hwnd, title, body } => {
+            tray::Event::Balloon { hwnd, uid, title, body } => {
                 if !self.st.quiet() {
                     let seconds = u64::from(self.st.cfg.tray.attention_seconds);
                     for icon in self.st.tray.iter().filter(|i| i.hwnd == hwnd && self.st.cfg.tray.attention.contains(&i.pin_key)) {
@@ -2387,7 +2390,8 @@ impl App {
                         self.after(Tick::TrayAlert, 1000 * seconds);
                     }
                 }
-                let exe = self.st.tray.iter().find(|i| i.hwnd == hwnd).and_then(|i| util::process_path(tray::owner_pid(i))).unwrap_or_default();
+                let source = self.st.tray.iter().find(|i| i.hwnd == hwnd && i.uid == uid).cloned();
+                let exe = source.as_ref().and_then(|i| util::process_path(tray::owner_pid(i))).unwrap_or_default();
                 let id = self.st.apps.iter().find(|a| a.target.eq_ignore_ascii_case(&exe)).map_or(exe, |a| a.id.clone());
                 let zalo = self.st.is_zalo_name(&id) || self.st.is_zalo_name(&self.st.app_name(&id)) || self.st.is_zalo_name(&title);
                 if zalo {
@@ -2395,7 +2399,10 @@ impl App {
                 }
                 if !self.st.cfg.alerts.muted.contains(&id) {
                     let app = self.st.app_name(&id);
-                    self.toast(notify::Note { id: 0, app, aumid: id, title, body, at: util::now(), face: None, link: None });
+                    let note = notify::Note { id: 0, app, aumid: id, title, body, at: util::now(), face: None, link: None };
+                    let note = source.map_or_else(|| note.clone(), |source| self.st.remember_balloon(note.clone(), source));
+                    self.toast(note);
+                    self.dirty |= topic::NOTES | topic::APPS;
                 }
             }
         }

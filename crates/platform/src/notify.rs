@@ -38,6 +38,31 @@ pub enum Cmd {
     Clear,
 }
 
+/// Reproduce a desktop toast's registered activation with its original arguments.
+/// Called before dismissal, while Windows still owns the underlying record.
+pub fn activate(note: &Note) -> bool {
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Notifications::INotificationActivationCallback;
+    let open = || -> Option<()> {
+        let dir = std::env::var_os("LOCALAPPDATA")?;
+        let db = Db::open(&Path::new(&dir).join(r"Microsoft\Windows\Notifications\wpndatabase.db"))?;
+        let row = db
+            .rows(c"SELECT n.Payload, h.PrimaryId FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId WHERE n.Id = ?1 ORDER BY n.ArrivalTime DESC LIMIT 1", note.id as i64)?
+            .pop()?;
+        if row.get(1)? != &note.aumid {
+            return None;
+        }
+        let arguments = smooth_core::toast::foreground_arguments(row.first()?)?;
+        let clsid = crate::apps::notification_activator(&note.aumid)?;
+        unsafe {
+            let callback: INotificationActivationCallback = CoCreateInstance(&clsid, None, CLSCTX_LOCAL_SERVER).ok()?;
+            callback.Activate(&HSTRING::from(&note.aumid), &HSTRING::from(arguments), &[]).ok()?;
+        }
+        Some(())
+    };
+    open().is_some()
+}
+
 /// Read them from the list that Windows itself keeps. The official way to the words of a notification brings
 /// some builds of Windows 11 down, along with whoever asked, as soon as there are three of them. It also leaves
 /// out the pictures. `None` when the list cannot be read or looks different than expected. `known` are those

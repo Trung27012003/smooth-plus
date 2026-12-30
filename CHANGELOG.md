@@ -1,5 +1,23 @@
 # Changes
 
+## 1.0.63 - Smooth Plus by Zn1ght
+
+### English
+
+- Open the selected screenshot directly in Snipping Tool using a shared file token; report failures instead of silently doing nothing. Do not open another editor.
+- Always use Windows Snipping Tool for the screenshot button, even when Zalo is running.
+- Preserve Smooth popups when hovering over screenshot buttons or starting capture.
+- Use original notification activation arguments for apps with a registered desktop toast callback. Keep the Windows notification when native activation is unavailable and fall back to opening the app.
+- Keep legacy tray balloons in Smooth's notification list for the current session and forward clicks on the latest balloon through the app's native balloon callback.
+
+### Vietnamese
+
+- Mở đúng ảnh chụp trong Công cụ cắt bằng token chia sẻ tệp; báo lỗi nếu không mở được thay vì im lặng. Không mở trình sửa khác.
+- Nút chụp luôn dùng Công cụ cắt Windows, kể cả khi Zalo đang chạy.
+- Giữ khung đang xem của Smooth khi rê vào nút chụp hoặc bắt đầu chụp.
+- Dùng tham số kích hoạt gốc với app có đăng ký callback thông báo desktop. Nếu không hỗ trợ thì mở app và giữ lại thông báo Windows.
+- Giữ thông báo kiểu cũ từ system tray trong danh sách của Smooth ở phiên hiện tại; chuyển thao tác bấm thông báo mới nhất về callback gốc của app.
+
 ## 1.0.62 - Smooth Plus by Zn1ght
 
 ### English

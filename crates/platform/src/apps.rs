@@ -426,15 +426,44 @@ pub fn preview(path: &str, px: i32) -> Option<Pixels> {
         p
     }
 }
-/// Open a picture where it can be drawn on: in the Snipping Tool, or in whatever edits pictures here.
+/// Open the exact picture in Snipping Tool, never in a different editor.
 pub fn draw_on(path: &str) -> bool {
+    if !Path::new(path).is_file() {
+        return false;
+    }
     unsafe {
+        let annotation = || -> Result<bool> {
+            use windows::ApplicationModel::DataTransfer::SharedStorageAccessManager;
+            let file = windows::Storage::StorageFile::GetFileFromPathAsync(&HSTRING::from(path))?.join()?;
+            let token = SharedStorageAccessManager::AddFile(&file)?;
+            let result = (|| {
+                let uri = windows::Foundation::Uri::CreateUri(&HSTRING::from(format!("ms-screensketch:edit?source=SmoothPlus&isTemporary=false&sharedAccessToken={token}")))?;
+                windows::System::Launcher::LaunchUriAsync(&uri)?.join()
+            })();
+            if !matches!(result, Ok(true)) {
+                let _ = SharedStorageAccessManager::RemoveFile(&token);
+            }
+            result
+        };
         let snip = || -> Result<u32> {
             let m: IApplicationActivationManager = CoCreateInstance(&ApplicationActivationManager, None, CLSCTX_ALL)?;
             let one: IShellItemArray = SHCreateShellItemArrayFromShellItem(&item(path)?)?;
             m.ActivateForFile(w!("Microsoft.ScreenSketch_8wekyb3d8bbwe!App"), &one, w!("open"))
         };
-        snip().is_ok() || crate::util::edit(path)
+        annotation().unwrap_or(false) || snip().is_ok()
+    }
+}
+/// The COM callback Windows registered for desktop toast activation.
+pub fn notification_activator(aumid: &str) -> Option<GUID> {
+    let path = format!(r"Software\Classes\AppUserModelId\{aumid}");
+    for root in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
+        if let Some(clsid) = reg_text(root, &path, "CustomActivator").and_then(|s| unsafe { CLSIDFromString(&HSTRING::from(s)).ok() }) {
+            return Some(clsid);
+        }
+    }
+    unsafe {
+        let it: IShellItem2 = item(&format!(r"shell:AppsFolder\{aumid}")).ok()?.cast().ok()?;
+        it.GetCLSID(&PKEY_AppUserModel_ToastActivatorCLSID).ok().filter(|id| *id != GUID::zeroed())
     }
 }
 /// What a program that sends notifications calls itself; empty if nobody knows.
@@ -712,6 +741,11 @@ pub fn watch(post: Post<()>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn editing_a_missing_picture_does_not_launch_an_empty_editor() {
+        assert!(!draw_on(r"C:\no\such\smooth-missing-screenshot.png"));
+        assert!(!draw_on(""));
+    }
     #[test]
     fn reads_window_dates_and_userassist_names() {
         assert_eq!(date_secs("19700101"), 0);

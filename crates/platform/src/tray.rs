@@ -66,6 +66,7 @@ pub enum Event {
     /// An old-style balloon: icon owner, title, text.
     Balloon {
         hwnd: isize,
+        uid: u32,
         title: String,
         body: String,
     },
@@ -275,7 +276,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                         None => ok = LRESULT(0),
                     }
                     if r.what <= MODIFY && r.flags & NIF_INFO.0 != 0 && !r.info.is_empty() {
-                        events.push((host.post.clone(), Event::Balloon { hwnd: r.hwnd, title: r.title.clone(), body: r.info.clone() }));
+                        events.push((host.post.clone(), Event::Balloon { hwnd: r.hwnd, uid: r.uid, title: r.title.clone(), body: r.info.clone() }));
                     }
                 });
                 for (p, e) in events {
@@ -466,6 +467,27 @@ pub fn owner_pid(i: &Icon) -> u32 {
     unsafe { GetWindowThreadProcessId(hwnd(i.hwnd), Some(&mut pid)) };
     pid
 }
+/// A balloon click is not an ordinary click on the app's tray icon.
+pub fn balloon_click(i: &Icon) -> bool {
+    unsafe {
+        if i.callback == 0 || !IsWindow(Some(hwnd(i.hwnd))).as_bool() {
+            return false;
+        }
+        let _ = AllowSetForegroundWindow(owner_pid(i));
+        let mut point = POINT::default();
+        let _ = GetCursorPos(&mut point);
+        let (w, l) = balloon_message(i.uid, i.version, point.x, point.y);
+        SendNotifyMessageW(hwnd(i.hwnd), i.callback, WPARAM(w), LPARAM(l)).is_ok()
+    }
+}
+
+fn balloon_message(uid: u32, version: u32, x: i32, y: i32) -> (usize, isize) {
+    if version >= 4 {
+        ((((y as u16 as usize) << 16) | x as u16 as usize), ((uid << 16) | NIN_BALLOONUSERCLICK) as isize)
+    } else {
+        (uid as usize, NIN_BALLOONUSERCLICK as isize)
+    }
+}
 pub fn double_click_time() -> std::time::Duration {
     std::time::Duration::from_millis(unsafe { GetDoubleClickTime() } as u64)
 }
@@ -473,6 +495,15 @@ pub fn double_click_time() -> std::time::Duration {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn balloon_click_uses_the_native_notification_event_not_a_tray_click() {
+        assert_eq!(balloon_message(7, 3, -20, 30), (7, NIN_BALLOONUSERCLICK as isize));
+        let (w, l) = balloon_message(7, 4, -20, 30);
+        assert_eq!(w, (30usize << 16) | (-20i32 as u16 as usize));
+        assert_eq!(l as u32 & 0xffff, NIN_BALLOONUSERCLICK);
+        assert_eq!((l as u32) >> 16, 7);
+        assert_ne!(l as u32 & 0xffff, WM_LBUTTONUP);
+    }
     fn wire(what: u32, uid: u32, flags: u32, tip: &str) -> Vec<u8> {
         let mut b = vec![0u8; 8 + 956];
         let mut put = |at: usize, v: u32| b[at..at + 4].copy_from_slice(&v.to_le_bytes());

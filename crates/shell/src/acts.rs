@@ -26,6 +26,14 @@ pub struct At {
 }
 
 impl App {
+    pub fn note_opened(&mut self, note: notify::Note, opened: bool) {
+        if opened {
+            self.dismiss(note.id);
+        } else {
+            // Keep the original Windows notification available if its app exposes no callback.
+            self.show(&self.st.sender(&note));
+        }
+    }
     pub fn act(&mut self, a: Act, at: At) {
         // A menu is gone once something was chosen from it.
         if at.slot == Slot::Menu {
@@ -256,11 +264,33 @@ impl App {
                 }
             }
             Act::NoteOpen(id) => {
-                let note = self.st.notes.iter().find(|n| n.id == id).or(self.st.toast.as_ref().map(|t| &t.note)).cloned();
-                self.dismiss(id);
+                if let Some((note, _)) = self.st.balloon_notes.iter().find(|(n, _)| n.id == id).cloned() {
+                    // Legacy callbacks identify the icon, not an individual historical balloon.
+                    let target = self.st.balloon_target(id);
+                    self.expect();
+                    self.close(false);
+                    if target.as_ref().is_some_and(tray::balloon_click) {
+                        self.dismiss(id);
+                    } else {
+                        self.show(&self.st.sender(&note));
+                    }
+                    return;
+                }
+                let note = self.st.notes.iter().find(|n| n.id == id).or(self.st.toast.as_ref().map(|t| &t.note).filter(|n| n.id == id)).cloned();
                 match note {
-                    Some(notify::Note { link: Some(l), .. }) => self.act(Act::Url(l), at),
-                    Some(n) if !n.aumid.is_empty() => self.show(&self.st.sender(&n)),
+                    Some(notify::Note { link: Some(l), .. }) => {
+                        self.act(Act::Url(l), at);
+                        self.dismiss(id);
+                    }
+                    Some(n) if !n.aumid.is_empty() => {
+                        self.expect();
+                        self.close(false);
+                        let link = self.link.clone();
+                        util::thread("open notification", move || {
+                            let opened = notify::activate(&n);
+                            link.send(jobs::Msg::NoteOpened(n, opened));
+                        });
+                    }
                     _ => {}
                 }
             }
@@ -272,6 +302,7 @@ impl App {
                 }
                 let _ = self.to.notes.send(notify::Cmd::Clear);
                 self.st.notes.clear();
+                self.st.balloon_notes.clear();
                 self.st.toast = None;
                 self.dirty |= topic::NOTES;
             }
@@ -408,18 +439,14 @@ impl App {
                 }
             }
             Act::Screenshot => {
-                self.close(true);
+                // Preserve the current popup/window: it may be exactly what is being captured.
+                // The Dock's input windows already use MA_NOACTIVATE.
+                self.hide_capture_tip();
                 if !self.run.hands_off {
-                    let zalo = util::process_running("zalo");
-                    util::thread("screenshot", move || {
-                        if zalo {
-                            std::thread::sleep(Duration::from_millis(120));
-                            smooth_platform::keys::screenshot();
-                        } else {
-                            // No Zalo running to hear the shortcut: use the Windows snipping tool and its editor.
-                            std::thread::sleep(Duration::from_millis(350));
-                            util::open("ms-screenclip:");
-                        }
+                    util::thread("screenshot", || {
+                        std::thread::sleep(Duration::from_millis(40));
+                        // Always use Windows capture so its completion toast opens Snipping Tool.
+                        util::open("ms-screenclip:");
                     });
                 }
             }
@@ -448,13 +475,17 @@ impl App {
                 self.dirty |= topic::VIEW | topic::SCREEN;
             }
             Act::Url(u) => {
-                self.expect();
-                self.close(false);
                 let shot = u.starts_with("ms-screenclip:");
+                if shot {
+                    self.hide_capture_tip();
+                } else {
+                    self.expect();
+                    self.close(false);
+                }
                 util::thread("open", move || {
                     if shot {
-                        // Our own panel should not be in the picture.
-                        std::thread::sleep(Duration::from_millis(350));
+                        // Let only the tooltip repaint; keep the target popup in the picture.
+                        std::thread::sleep(Duration::from_millis(40));
                     }
                     util::open(&u);
                 });
@@ -612,13 +643,17 @@ impl App {
     fn dismiss(&mut self, id: u32) {
         if id != 0 {
             self.dismissed_notes.insert(id);
-            let _ = self.to.notes.send(notify::Cmd::Remove(id));
+            let local = self.st.balloon_notes.iter().any(|(n, _)| n.id == id);
+            self.st.balloon_notes.retain(|(n, _)| n.id != id);
+            if !local {
+                let _ = self.to.notes.send(notify::Cmd::Remove(id));
+            }
             self.st.notes.retain(|n| n.id != id);
         }
         if self.st.toast.as_ref().is_some_and(|t| t.note.id == id) {
             self.st.toast = None;
         }
-        self.dirty |= topic::NOTES;
+        self.dirty |= topic::NOTES | topic::APPS;
     }
     pub fn tray_icon(&mut self, i: usize, at: At, c: tray::Click) {
         // Keyboard users can have their pointer on an entirely different monitor.

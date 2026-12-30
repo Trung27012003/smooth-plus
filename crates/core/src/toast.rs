@@ -71,6 +71,15 @@ pub fn link(xml: &str) -> Option<String> {
     }
     attr(tag, "launch").filter(|l| is_link(l))
 }
+/// Opaque arguments belong to the app's registered toast callback, never a shell command.
+pub fn foreground_arguments(xml: &str) -> Option<String> {
+    let rest = &xml[xml.find("<toast")? + 6..];
+    let tag = &rest[..end_of_tag(rest)?];
+    if !tag.starts_with(char::is_whitespace) || attr(tag, "activationType").is_some_and(|t| !t.eq_ignore_ascii_case("foreground")) {
+        return None;
+    }
+    attr(tag, "launch")
+}
 /// `ms-settings:…` or `https://…`, but no file and nothing that starts a program by its path.
 fn is_link(s: &str) -> bool {
     let Some((scheme, _)) = s.split_once(':') else { return false };
@@ -146,6 +155,15 @@ fn decode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn foreground_arguments_go_only_to_the_registered_callback() {
+        assert_eq!(foreground_arguments(r#"<toast launch="chat=42&amp;message=7"><visual/></toast>"#), Some("chat=42&message=7".into()));
+        assert_eq!(foreground_arguments(r#"<toast activationType="foreground" launch="opaque &quot;arg&quot;"/>"#), Some("opaque \"arg\"".into()));
+        assert_eq!(foreground_arguments(r#"<toast activationType="protocol" launch="zalo:chat/42"/>"#), None);
+        assert_eq!(foreground_arguments(r#"<toast activationType="background" launch="reply"/>"#), None);
+        assert_eq!(foreground_arguments(r#"<toast><visual/></toast>"#), None);
+        assert_eq!(foreground_arguments(r#"<toaster launch="bad"/>"#), None);
+    }
     #[test]
     fn reads_the_words() {
         let xml = &r#"<toast launch="a>b"><visual><binding template="ToastGeneric"><text hint-maxLines="1"> Ola &amp; Jan </text><text/><text></text>

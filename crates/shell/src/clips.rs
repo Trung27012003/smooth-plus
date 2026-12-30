@@ -2,7 +2,7 @@
 //! a screenshot in the pill.
 use crate::app::{file, App, Tick};
 use crate::icons::BIG;
-use crate::jobs::Copied;
+use crate::jobs::{Copied, Msg};
 use crate::overlay::Slot;
 use crate::state::*;
 use crate::surface::Place;
@@ -375,9 +375,12 @@ impl App {
     pub fn draw_on(&mut self, path: String) {
         self.expect();
         self.close(false);
-        self.drop_shot();
+        // Keep the preview available if Windows refuses to open an editor.
+        let link = self.link.clone();
         util::thread("edit", move || {
-            apps::draw_on(&path);
+            if !apps::draw_on(&path) {
+                link.send(Msg::EditFailed);
+            }
         });
     }
 

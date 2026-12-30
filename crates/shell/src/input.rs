@@ -557,6 +557,10 @@ impl App {
     /// Tooltips, and pictures of an app's windows when pointing at it.
     fn previews(&mut self, hit: Option<(isize, Slot, Option<Place>)>, spot: Option<(Act, Option<String>)>) {
         self.hide_tip();
+        if self.soft && capture_preserves_popup(spot.as_ref().map(|s| &s.0)) {
+            self.cancel(Tick::Unhover);
+            return;
+        }
         // Whoever has just called the bar is still looking for something, not pointing at it.
         let calling = self.revealed.is_some() && self.screens.iter().any(|s| self.at_edge(s));
         let rest = if calling {
@@ -597,6 +601,9 @@ impl App {
         if self.shown.tip.take().is_some() {
             self.dirty |= topic::VIEW;
         }
+    }
+    pub fn hide_capture_tip(&mut self) {
+        self.hide_tip();
     }
     /// The pointer has rested on something long enough.
     pub fn show_tip(&mut self) {
@@ -2029,6 +2036,10 @@ fn volume_wheel_steps(turned: &mut i32, delta: i32, step: u8) -> i32 {
     steps
 }
 
+fn capture_preserves_popup(act: Option<&Act>) -> bool {
+    matches!(act, Some(Act::Screenshot)) || matches!(act, Some(Act::Url(url)) if url.starts_with("ms-screenclip:"))
+}
+
 fn volume_moves_icon(dx: f32, dy: f32, edge: smooth_core::config::Edge, over_target: bool, adjust_only: bool) -> bool {
     if adjust_only || dx.hypot(dy) <= APP_DRAG {
         return false;
@@ -2081,6 +2092,15 @@ fn switch_step(last: Option<Instant>, repeat: bool, mouse: bool, now: Instant) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn screenshot_hover_keeps_the_current_popup() {
+        assert!(capture_preserves_popup(Some(&Act::Screenshot)));
+        assert!(capture_preserves_popup(Some(&Act::Url("ms-screenclip:".into()))));
+        assert!(!capture_preserves_popup(Some(&Act::Url("https://example.com".into()))));
+        assert!(!capture_preserves_popup(None));
+        assert!(!capture_preserves_popup(Some(&Act::Desktop)));
+    }
 
     #[test]
     fn wheel_finds_volume_in_hidden_icons_without_changing_other_buttons() {

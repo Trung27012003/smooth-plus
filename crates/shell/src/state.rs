@@ -458,6 +458,10 @@ pub struct State {
     pub top: Vec<os::stats::Process>,
 
     pub notes: Vec<os::notify::Note>,
+    /// Tray balloons are not necessarily recorded in Windows' notification database.
+    pub balloon_notes: Vec<(os::notify::Note, os::tray::Icon)>,
+    balloon_latest: HashMap<(isize, u32), u32>,
+    next_balloon_id: u32,
     /// Notifications acknowledged by opening Zalo, even if Windows keeps them in its history.
     pub zalo_seen: HashSet<u32>,
     pub notes_denied: bool,
@@ -578,6 +582,9 @@ impl State {
             traffic: Default::default(),
             top: vec![],
             notes: vec![],
+            balloon_notes: vec![],
+            balloon_latest: HashMap::new(),
+            next_balloon_id: u32::MAX,
             zalo_seen: HashSet::new(),
             notes_denied: false,
             toast: None,
@@ -935,6 +942,31 @@ impl State {
             self.zalo_seen.extend(ids);
         }
     }
+    pub fn remember_balloon(&mut self, mut note: os::notify::Note, icon: os::tray::Icon) -> os::notify::Note {
+        while self.notes.iter().any(|n| n.id == self.next_balloon_id) {
+            self.next_balloon_id = self.next_balloon_id.saturating_sub(1).max(1);
+        }
+        note.id = self.next_balloon_id;
+        self.next_balloon_id = self.next_balloon_id.saturating_sub(1).max(1);
+        self.balloon_latest.insert((icon.hwnd, icon.uid), note.id);
+        self.balloon_notes.insert(0, (note.clone(), icon));
+        if self.balloon_notes.len() > 100 {
+            if let Some((old, _)) = self.balloon_notes.pop() {
+                self.notes.retain(|n| n.id != old.id);
+            }
+        }
+        self.notes.insert(0, note.clone());
+        self.acknowledge_zalo_notes();
+        note
+    }
+    pub fn balloon_target(&self, id: u32) -> Option<os::tray::Icon> {
+        let (_, icon) = self.balloon_notes.iter().find(|(n, _)| n.id == id)?;
+        (self.balloon_latest.get(&(icon.hwnd, icon.uid)) == Some(&id) && self.tray.iter().any(|i| i.hwnd == icon.hwnd && i.uid == icon.uid && i.pin_key == icon.pin_key)).then(|| icon.clone())
+    }
+    pub fn with_balloon_notes(&self, mut windows: Vec<os::notify::Note>) -> Vec<os::notify::Note> {
+        windows.extend(self.balloon_notes.iter().map(|(n, _)| n.clone()));
+        windows
+    }
     fn zalo_has_notification(&self) -> bool {
         !self.zalo_active() && self.notes.iter().any(|n| !self.zalo_seen.contains(&n.id) && !self.cfg.alerts.muted.contains(&n.aumid) && self.is_zalo_note(n))
     }
@@ -1074,5 +1106,36 @@ mod tests {
         st.acknowledge_zalo_notes();
         assert!(!st.alert(&pinned));
         assert!(st.zalo_seen.is_empty());
+    }
+
+    #[test]
+    fn tray_balloon_history_survives_windows_snapshots_and_targets_only_the_latest() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: smooth_core::config::Lang::En, accent: None });
+        let note = |id| os::notify::Note { id, app: "Zalo".into(), aumid: "com.vng.zalo".into(), title: "Message".into(), body: "Test".into(), at: 1, face: None, link: None };
+        let mut icon = os::tray::Icon::default();
+        icon.hwnd = 7;
+        icon.uid = 2;
+        icon.pin_key = "app:zalo:2".into();
+        st.tray.push(icon.clone());
+        // Even an unlikely high Windows ID must not collide with local IDs.
+        st.notes.push(note(u32::MAX));
+        let first = st.remember_balloon(note(0), icon.clone());
+        assert_ne!(first.id, u32::MAX);
+        assert!(st.balloon_target(first.id).is_some());
+        assert_eq!(st.with_balloon_notes(vec![]).len(), 1);
+        let latest = st.remember_balloon(note(0), icon.clone());
+        assert_ne!(first.id, latest.id);
+        assert!(st.balloon_target(first.id).is_none());
+        assert!(st.balloon_target(latest.id).is_some());
+        st.balloon_notes.retain(|(n, _)| n.id != latest.id);
+        // Dismissing the newest record must not make an older callback appear current.
+        assert!(st.balloon_target(first.id).is_none());
+        for _ in 0..110 {
+            st.remember_balloon(note(0), icon.clone());
+        }
+        assert_eq!(st.balloon_notes.len(), 100);
+        st.tray.clear();
+        let newest = st.balloon_notes[0].0.id;
+        assert!(st.balloon_target(newest).is_none());
     }
 }
