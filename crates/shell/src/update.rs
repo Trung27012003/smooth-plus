@@ -79,30 +79,66 @@ pub fn look(link: &Link) {
 pub fn fetch(link: &Link, r: Release, trial: bool) {
     let link = link.clone();
     thread("update", move || {
-        let done = bytes(&link, &r).and_then(|b| replace(&exe(), &b, &r, trial));
+        let done = if cfg!(feature = "msi") { fetch_msi(&link, &r) } else { bytes(&link, &r).and_then(|b| replace(&exe(), &b, &r, trial)) };
         link.send(Msg::Updated(done));
     });
 }
 fn bytes(link: &Link, r: &Release) -> Result<Vec<u8>, String> {
+    bytes_for(link, &r.url, &r.api, r.size, &r.sum)
+}
+fn bytes_for(link: &Link, url: &str, api: &str, size: u64, sum: &str) -> Result<Vec<u8>, String> {
     let mut told = 0;
     let part = |n: usize| {
-        let p = (n as u64 * 100 / r.size.max(1)).min(100);
+        let p = (n as u64 * 100 / size.max(1)).min(100);
         if p >= told + 2 {
             told = p;
             link.send(Msg::Fetched(p as f32 / 100.0));
         }
     };
-    let b = match web::fetch(&r.url, LARGEST as usize, part) {
-        Err(e) if web::missing(&e) && r.api.starts_with("https://api.github.com/") => {
-            let path = r.api.strip_prefix("https://api.github.com/").unwrap_or(&r.api);
+    let b = match web::fetch(url, LARGEST as usize, part) {
+        Err(e) if web::missing(&e) && api.starts_with("https://api.github.com/") => {
+            let path = api.strip_prefix("https://api.github.com/").unwrap_or(api);
             gh(&["-H", "Accept: application/octet-stream", path]).ok_or(e.message())?
         }
         b => b.map_err(|e| e.message())?,
     };
-    if b.len() as u64 != r.size || sha256(&b) != r.sum {
+    if b.len() as u64 != size || sha256(&b) != sum {
         return Err(tr("What arrived is not what was published").into());
     }
     Ok(b)
+}
+
+/// MSI installations are replaced by Windows Installer. A temporary copy of this
+/// executable stays behind to wait for the installer, verify its exit and reopen Smooth.
+fn fetch_msi(link: &Link, r: &Release) -> Result<(), String> {
+    let asset = r.msi.as_ref().ok_or_else(|| tr("This update has no installer package").to_string())?;
+    let data = bytes_for(link, &asset.url, &asset.api, asset.size, &asset.sum)?;
+    let dir = crate::app::file("update");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join(format!("Smooth-Plus-{}-x64.msi", r.version));
+    std::fs::write(&file, data).map_err(|e| e.to_string())?;
+    let helper = std::env::temp_dir().join(format!("smooth-msi-updater-{}.exe", std::process::id()));
+    std::fs::copy(exe(), &helper).map_err(|e| e.to_string())?;
+    let mut c = Command::new(&helper);
+    c.args(["--finish-msi", file.to_string_lossy().as_ref(), exe().to_string_lossy().as_ref()]);
+    c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NEW_PROCESS_GROUP.0 | DETACHED_PROCESS.0);
+    c.spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Run the downloaded MSI silently, then open Smooth again whether installation succeeded or
+/// failed, so the user is never left without the shell. Remove the temporary helper afterwards.
+pub fn finish_msi(msi: &str, target: &str) {
+    let mut install = Command::new("msiexec.exe");
+    install.args(["/i", msi, "/qn", "/norestart"]).creation_flags(CREATE_NO_WINDOW.0);
+    let _ = install.status();
+    let _ = std::fs::remove_file(msi);
+    let _ = Command::new(target).spawn();
+    let me = exe();
+    if me.file_name().is_some_and(|n| n.to_string_lossy().starts_with("smooth-msi-updater-")) {
+        let line = format!("/C ping -n 3 127.0.0.1 >nul & del /q \"{}\"", me.display());
+        let _ = Command::new("cmd.exe").raw_arg(line).creation_flags(CREATE_NO_WINDOW.0).spawn();
+    }
 }
 
 fn replace(exe: &Path, bytes: &[u8], r: &Release, trial: bool) -> Result<(), String> {
@@ -231,7 +267,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("smooth.exe");
         std::fs::write(&exe, "the old one").unwrap();
-        let r = Release { version: release::Version(9, 9, 9), notes: vec![], url: String::new(), api: String::new(), size: 0, sum: String::new(), page: String::new() };
+        let r = Release { version: release::Version(9, 9, 9), notes: vec![], url: String::new(), api: String::new(), size: 0, sum: String::new(), page: String::new(), msi: None };
         assert!(replace(&exe, b"not a program", &r, false).is_err());
         assert_eq!(std::fs::read_to_string(&exe).unwrap(), "the old one");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);

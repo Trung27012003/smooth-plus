@@ -789,21 +789,22 @@ fn rows(l: &mut List, p: Page) {
             l.section(smooth_core::APP);
             let u = &st.update;
             let title = format!("{} {}", tr("Version"), Version::own());
-            if cfg!(feature = "msi") {
-                l.button(&title, tr("Managed by Windows Installer"), tr("Open Installed apps"), Act::Url("ms-settings:appsfeatures".into()));
-                l.note(tr("Install a newer MSI to update Smooth Plus"));
-            } else {
-                let last = || u.looked.map_or(String::new(), |t| format!("{} {}", tr("looked at"), st.clock(minutes(t))));
-                match (&u.stage, u.newer()) {
-                    (Stage::Fetching(_) | Stage::Ready, _) => drop(l.row(&title, tr("Fetching the new version"), 0.0)),
-                    (_, Some(r)) => l.button(&title, &tr("Smooth Plus {} is here").replace("{}", &r.version.to_string()), tr("Update now"), Act::Open(What::Update)),
-                    (Stage::Looking, _) => drop(l.row(&title, tr("Looking for a new version…"), 0.0)),
-                    (Stage::Failed(e), _) => l.button(&title, e, tr("Look again"), Act::LookForUpdate),
-                    (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::LookForUpdate),
-                    (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::LookForUpdate),
+            let last = || u.looked.map_or(String::new(), |t| format!("{} {}", tr("looked at"), st.clock(minutes(t))));
+            match (&u.stage, u.newer()) {
+                (Stage::Fetching(_) | Stage::Ready, _) => drop(l.row(&title, tr("Fetching the new version"), 0.0)),
+                (_, Some(r)) => l.button(&title, &tr("Smooth Plus {} is here").replace("{}", &r.version.to_string()), tr("Update now"), Act::Open(What::Update)),
+                (Stage::Looking, _) => drop(l.row(&title, tr("Looking for a new version…"), 0.0)),
+                (Stage::Failed(e), _) => l.button(&title, e, tr("Look again"), Act::LookForUpdate),
+                (Stage::Rest, None) if cfg!(feature = "msi") => {
+                    l.button(&title, tr("Managed by Windows Installer"), tr("Open Installed apps"), Act::Url("ms-settings:appsfeatures".into()));
                 }
+                (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::LookForUpdate),
+                (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::LookForUpdate),
+            }
+            if !cfg!(feature = "msi") {
                 l.toggle(tr("Look for new versions"), tr("Asks the update server a few times a day; nothing is installed by itself"), cfg.general.updates, |c| c.general.updates ^= true);
             }
+            l.button("GitHub Releases", tr("Download the latest installer directly if updating fails"), tr("Download"), Act::Url("https://github.com/Z-n1ght/smooth-plus/releases".into()));
             l.note(tr("Free software under the GPL 3.0 licence. An independent project, not connected with Microsoft."));
             l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
             l.button(tr("Uninstall"), tr("Remove Smooth Plus from this computer"), tr("Uninstall"), Act::UninstallSelf);

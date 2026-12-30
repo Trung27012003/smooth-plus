@@ -70,6 +70,7 @@ fn main() {
         taskbar::PLACE => taskbar::place(&args[1..]),
         "--handover" if !cfg!(feature = "msi") => update::hand_over(arg(1).parse().unwrap_or(0), arg(2), &args[3.min(args.len())..]),
         "--restore" => taskbar::restore(),
+        "--finish-msi" => update::finish_msi(arg(1), arg(2)),
         "--quit" if cfg!(feature = "msi") && !arg(1).is_empty() => {
             if install::stop(std::path::Path::new(arg(1))).is_err() {
                 std::process::exit(1);

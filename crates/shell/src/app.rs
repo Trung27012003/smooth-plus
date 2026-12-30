@@ -2468,9 +2468,6 @@ impl App {
                 self.st.timer = Some(Timer { total: t.total, ends: Instant::now() + left, paused: t.paused.then_some(left), focus: t.focus });
             }
         }
-        if cfg!(feature = "msi") {
-            return;
-        }
         let was = self.memory.clone();
         let own = Version::own();
         let news = self.memory.begin(own);
@@ -2498,7 +2495,7 @@ impl App {
         }
     }
     pub fn look_for_update(&mut self) {
-        if !cfg!(feature = "msi") && !self.st.update.busy() {
+        if !self.st.update.busy() {
             self.st.update.stage = Stage::Looking;
             self.dirty |= topic::UPDATE;
             crate::update::look(&self.link);

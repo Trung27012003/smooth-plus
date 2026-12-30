@@ -208,7 +208,15 @@ impl App {
             }
             Act::CloseWindow(h) => {
                 wins::close(h);
+                if self.panel() == Some(&What::Switcher) {
+                    self.switcher_closed(h);
+                }
                 self.after(Tick::Windows, 200);
+            }
+            Act::CloseAllWindows => {
+                if self.panel() == Some(&What::Switcher) {
+                    self.close_all_switcher();
+                }
             }
 
             Act::Media(c) => {
@@ -552,9 +560,6 @@ impl App {
             }
             Act::LookForUpdate => self.look_for_update(),
             Act::Update => {
-                if cfg!(feature = "msi") {
-                    return;
-                }
                 if let (Some(r), false) = (self.st.update.newer().cloned(), self.st.update.busy()) {
                     self.st.update.stage = Stage::Fetching(0.0);
                     self.dirty |= topic::UPDATE;

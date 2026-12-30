@@ -1,5 +1,21 @@
 # Changes
 
+## 1.0.66 - Smooth Plus by Zn1ght
+
+### English
+
+- Enable in-app updates for MSI installations: read the matching MSI release asset and SHA-256 checksum, download and install it with Windows Installer, then reopen Smooth automatically.
+- Show the Update now action in About for MSI builds when a new version is available instead of redirecting to Installed apps. Keep the Installed apps button only when the app is up to date.
+- Continue checking for updates after an MSI update so the changelog and update status stay accurate.
+- Add a GitHub Releases download link in About for installing the latest package directly if in-app updating fails.
+
+### Vietnamese
+
+- Bật cập nhật trong app cho bản cài MSI: đọc gói MSI và mã SHA-256 của bản phát hành, tải và cài bằng Windows Installer rồi tự mở lại Smooth.
+- Hiện nút Cập nhật ngay trong Giới thiệu của bản MSI khi có phiên bản mới, không chuyển sang danh sách app đã cài. Chỉ giữ nút Mở danh sách app đã cài khi đã là bản mới nhất.
+- Tiếp tục kiểm tra cập nhật sau khi cài MSI để trạng thái và nhật ký thay đổi luôn đúng.
+- Thêm liên kết tải GitHub Releases trong Giới thiệu để tải trực tiếp bản cài mới nhất nếu cập nhật trong app gặp lỗi.
+
 ## 1.0.65 - Smooth Plus by Zn1ght
 
 ### English

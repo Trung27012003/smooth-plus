@@ -51,6 +51,15 @@ pub struct Release {
     /// SHA-256 in small hexadecimal letters.
     pub sum: String,
     pub page: String,
+    /// Windows Installer package for MSI installations.
+    pub msi: Option<Box<Asset>>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Asset {
+    pub url: String,
+    pub api: String,
+    pub size: u64,
+    pub sum: String,
 }
 
 /// The answer of `/repos/…/releases/latest`. A release that lacks anything needed to check the file is none.
@@ -60,16 +69,29 @@ pub fn read(json: &str) -> Option<Release> {
     if ["draft", "prerelease"].iter().any(|k| v.get(k).and_then(Value::as_bool).unwrap_or(false)) {
         return None;
     }
-    let file = v.get("assets")?.as_array()?.iter().find(|a| text(a, "name") == FILE)?;
+    let version = Version::parse(&text(&v, "tag_name"))?;
+    let assets = v.get("assets")?.as_array()?;
+    let file = assets.iter().find(|a| text(a, "name") == FILE)?;
     let digest = text(file, "digest").to_lowercase();
+    let msi_name = format!("Smooth-Plus-{version}-x64.msi");
+    let msi = assets.iter().find(|a| text(a, "name") == msi_name).and_then(|a| {
+        let url = text(a, "browser_download_url");
+        let api = text(a, "url");
+        let size = a.get("size")?.as_u64()?;
+        let sum = text(a, "digest").to_lowercase().strip_prefix("sha256:")?.to_string();
+        let origin = url.starts_with(&format!("https://github.com/{REPO}/releases/download/")) && api.starts_with(&format!("https://api.github.com/repos/{REPO}/releases/assets/"));
+        let whole = sum.len() == 64 && sum.bytes().all(|b| b.is_ascii_hexdigit()) && (1..=LARGEST).contains(&size);
+        (origin && whole).then_some(Box::new(Asset { url, api, size, sum }))
+    });
     let r = Release {
-        version: Version::parse(&text(&v, "tag_name"))?,
+        version,
         notes: notes(&text(&v, "body")),
         url: text(file, "browser_download_url"),
         api: text(file, "url"),
         size: file.get("size")?.as_u64()?,
         sum: digest.strip_prefix("sha256:")?.into(),
         page: text(&v, "html_url"),
+        msi,
     };
     let ours = r.url.starts_with(&format!("https://github.com/{REPO}/releases/download/"))
         && r.api.starts_with(&format!("https://api.github.com/repos/{REPO}/releases/assets/"))
@@ -91,7 +113,7 @@ pub fn read_manifest(json: &str) -> Option<Release> {
     }
     let page = text("page");
     let page = if page.starts_with("https://") { page } else { String::new() };
-    Some(Release { version, notes: notes(&text("notes")), url, api: String::new(), size, sum, page })
+    Some(Release { version, notes: notes(&text("notes")), url, api: String::new(), size, sum, page, msi: None })
 }
 
 /// The Markdown of a release as plain lines.
@@ -194,6 +216,10 @@ mod tests {
                 "name": "smooth.exe", "size": 3000000, "digest": "sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD",
                 "url": "https://api.github.com/repos/Z-n1ght/smooth-plus/releases/assets/1",
                 "browser_download_url": "https://github.com/Z-n1ght/smooth-plus/releases/download/v0.3.0/smooth.exe",
+            }, {
+                "name": "Smooth-Plus-0.3.0-x64.msi", "size": 3500000, "digest": "sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD",
+                "url": "https://api.github.com/repos/Z-n1ght/smooth-plus/releases/assets/2",
+                "browser_download_url": "https://github.com/Z-n1ght/smooth-plus/releases/download/v0.3.0/Smooth-Plus-0.3.0-x64.msi",
             }],
         });
         change(&mut v);
@@ -216,6 +242,8 @@ mod tests {
         assert_eq!((r.version, r.size), (Version(0, 3, 0), 3_000_000));
         assert!(r.sum.starts_with("ba7816bf"));
         assert_eq!(r.notes, [Note::Head("New".into()), Note::Item("Updates from the program itself, with notes".into()), Note::Item("Second".into()), Note::Text("Thanks!".into())]);
+        let msi = r.msi.expect("MSI asset");
+        assert_eq!((msi.size, msi.sum.as_str()), (3_500_000, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
     }
     /// Whatever cannot be checked, or comes from somewhere else, is not offered.
     #[test]
@@ -227,6 +255,8 @@ mod tests {
         assert_eq!(answer(|v| v["assets"][0]["size"] = (1u64 << 40).into()), None);
         assert_eq!(answer(|v| v["assets"][0]["browser_download_url"] = "https://github.com/fursonek/smooth-shell/releases/download/v0.3.0/smooth.exe".into()), None);
         assert_eq!(answer(|v| v["assets"][0]["browser_download_url"] = "http://github.com/fursonek/smooth/releases/download/v0.3.0/smooth.exe".into()), None);
+        let no_msi = answer(|v| v["assets"][1]["digest"] = "sha256:12".into()).unwrap();
+        assert!(no_msi.msi.is_none());
         assert_eq!(read(r#"{"message": "Not Found"}"#), None);
     }
     #[test]
