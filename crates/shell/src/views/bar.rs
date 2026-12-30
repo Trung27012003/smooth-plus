@@ -708,8 +708,10 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             let cfg = &st.cfg.bar.buttons;
             let info = st.groups.buttons.get(&t.id);
             let key = st.button_key(&t.id);
+            // A resolved profile button already shows the browser's profile avatar, so the letter
+            // badge next to it would only cover or clutter the icon. Keep "?" for unknown profiles.
             let badge = info
-                .filter(|b| !st.cfg.context.presentation && cfg.badges && !b.badge.is_empty())
+                .filter(|b| !st.cfg.context.presentation && cfg.badges && !b.badge.is_empty() && !(b.profile && b.badge != "?"))
                 .map(|b| b.badge.clone())
                 .or_else(|| (cfg.counts && t.windows.len() > 1).then(|| t.windows.len().min(99).to_string()));
             let draw = if let Some(folder) = folder {
