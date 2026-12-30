@@ -208,6 +208,8 @@ struct Live {
     sprite: Sprite,
     pic: Option<(ContainerVisual, Layer)>,
     dot: Option<Frame>,
+    /// Notification dots share the icon holder; ordinary status dots stay on the page.
+    dot_parent: Option<ContainerVisual>,
 }
 
 /// What can happen to a picture.
@@ -447,11 +449,12 @@ impl Page {
         let list = std::mem::take(&mut self.out.sprites);
         let first = self.sprites.is_empty();
         let mut old = std::mem::take(&mut self.sprites);
-        for s in &list {
+        // Create pictures first so badges can attach even if a view declares them out of order.
+        for s in list.iter().filter(|s| !s.key.starts_with("notice:")).chain(list.iter().filter(|s| s.key.starts_with("notice:"))) {
             let r = px(s.r, k);
             let was = old.remove(&s.key);
             let fresh = was.is_none();
-            let mut live = was.unwrap_or(Live { sprite: s.clone(), pic: None, dot: None });
+            let mut live = was.unwrap_or(Live { sprite: s.clone(), pic: None, dot: None, dot_parent: None });
             let q = r.h / 2.0;
             match &s.draw {
                 Drawn::Dot(col) => {
@@ -465,10 +468,41 @@ impl Page {
                         live.dot = Some(f);
                     }
                     let d = live.dot.as_ref().unwrap();
+                    let owner = s.key.strip_prefix("notice:").and_then(|key| self.sprites.get(key));
+                    let attached = owner.and_then(|owner| owner.pic.as_ref().map(|pic| (owner, pic)));
+                    let local = if let Some((owner, (holder, picture))) = attached {
+                        if live.dot_parent.as_ref() != Some(holder) {
+                            let parent = live.dot_parent.as_ref().unwrap_or(&self.above);
+                            parent.Children()?.Remove(&d.visual)?;
+                            holder.Children()?.InsertAtTop(&d.visual)?;
+                            // The holder supplies magnification and dragging. Mirror the inner
+                            // picture's press/hop/reveal transform without scaling the badge twice.
+                            for property in [h!("Scale"), h!("Offset"), h!("CenterPoint")] {
+                                let expression = cx.gfx.compositor.CreateExpressionAnimationWithExpression(&HSTRING::from(format!("icon.{property}")))?;
+                                expression.SetReferenceParameter(h!("icon"), &picture.visual)?;
+                                d.visual.StartAnimation(property, &expression)?;
+                            }
+                            live.dot_parent = Some(holder.clone());
+                        }
+                        let icon = px(owner.sprite.r, k);
+                        r.offset(-icon.x, -icon.y)
+                    } else {
+                        if let Some(parent) = live.dot_parent.take() {
+                            parent.Children()?.Remove(&d.visual)?;
+                            kids.InsertAtTop(&d.visual)?;
+                            for property in [h!("Scale"), h!("Offset"), h!("CenterPoint")] {
+                                d.visual.StopAnimation(property)?;
+                            }
+                            d.visual.SetScale(Vector3 { X: 1.0, Y: 1.0, Z: 1.0 })?;
+                            d.visual.SetOffset(Vector3::default())?;
+                            d.visual.SetCenterPoint(Vector3::default())?;
+                        }
+                        r
+                    };
                     if live.sprite.draw != s.draw {
                         d.color(cx.gfx, *col)?;
                     }
-                    d.go(r, q, cx.motion.follow(), cx.motion.content_in())?;
+                    d.go(local, q, cx.motion.follow().filter(|_| attached.is_none()), cx.motion.content_in())?;
                 }
                 _ => {
                     let changed = live.sprite.draw != s.draw || live.sprite.r.w != s.r.w;
@@ -526,15 +560,7 @@ impl Page {
                 _ => continue,
             };
             fade(&v, None, 0.0, out, Duration::ZERO)?;
-            self.gone.push((self.above.clone(), v, Instant::now() + out));
-        }
-        // Notification badges must stay above icons even when an icon was recreated later.
-        // Ordinary dots (running indicators) intentionally remain behind the pictures.
-        for s in list.iter().filter(|s| s.key.starts_with("notice:")) {
-            if let Some(dot) = self.sprites.get(&s.key).and_then(|l| l.dot.as_ref()) {
-                kids.Remove(&dot.visual)?;
-                kids.InsertAtTop(&dot.visual)?;
-            }
+            self.gone.push((l.dot_parent.unwrap_or_else(|| self.above.clone()), v, Instant::now() + out));
         }
         self.out.sprites = list;
         Ok(())

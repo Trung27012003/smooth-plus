@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.61 - Smooth Plus by Zn1ght
+
+### English
+
+- Keep the Zalo notification dot attached to its app icon: it now follows magnification, dragging, press, hop and reveal animations instead of remaining fixed on the Dock.
+
+### Vietnamese
+
+- Gắn chấm thông báo Zalo vào icon: chấm đỏ phóng to và di chuyển đồng bộ khi rê chuột, kéo, nhấn, nhảy hoặc hiện Dock, không còn đứng yên một chỗ.
+
 ## 1.0.60 - Smooth Plus by Zn1ght
 
 ### English
