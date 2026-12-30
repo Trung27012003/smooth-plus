@@ -35,11 +35,11 @@ impl Browser {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-struct Profile {
-    browser: Browser,
-    family: String,
-    id: String,
-    badge: String,
+pub struct Profile {
+    pub browser: Browser,
+    pub family: String,
+    pub id: String,
+    pub badge: String,
 }
 
 fn browser_exe(path: &str) -> Option<Browser> {
@@ -54,7 +54,7 @@ fn browser_exe(path: &str) -> Option<Browser> {
 
 // Only browser IDs, never a web app hosted by the same executable.
 // The profile suffix is a shell identity, not a directory to pass to Chrome.
-fn profile(id: &str, exe: &str) -> Option<Profile> {
+pub fn profile(id: &str, exe: &str) -> Option<Profile> {
     let lower = id.to_ascii_lowercase();
     let (root, suffix) = lower.split_once(".userdata.").unwrap_or((&lower, ""));
     let browser = match root {
@@ -79,6 +79,86 @@ fn profile(id: &str, exe: &str) -> Option<Profile> {
 pub fn profile_key(aumid: &str, executable: &str) -> Option<String> {
     let p = profile(aumid, executable)?;
     (p.badge != "?").then(|| format!("profile:{}", p.id))
+}
+
+fn shortcut_browser(path: &str) -> Option<Browser> {
+    let name = path.rsplit(['\\', '/']).next()?;
+    if name.eq_ignore_ascii_case("chrome_proxy.exe") {
+        return Some(Browser::Chrome);
+    }
+    browser_exe(path)
+}
+
+/// Chromium strips everything but ASCII letters, digits and dots from the profile directory
+/// when it builds an AUMID, so the shortcut argument is the reliable way back to the profile.
+fn profile_directory(arguments: &str) -> Option<String> {
+    const OPTION: &str = "--profile-directory=";
+    let lower = arguments.to_ascii_lowercase();
+    let mut from = 0;
+    while let Some(at) = lower[from..].find(OPTION) {
+        let start = from + at;
+        let boundary = start == 0 || arguments[..start].chars().next_back().is_some_and(char::is_whitespace);
+        if boundary {
+            let rest = &arguments[start + OPTION.len()..];
+            let value = match rest.chars().next() {
+                Some(q @ ('"' | '\'')) => rest[1..].split(q).next().unwrap_or(""),
+                _ => rest.split_whitespace().next().unwrap_or(""),
+            };
+            if !value.is_empty() {
+                return Some(value.to_string());
+            }
+        }
+        from = start + OPTION.len();
+    }
+    None
+}
+
+fn sanitized_directory(directory: &str) -> String {
+    directory.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '.').collect::<String>().to_ascii_lowercase()
+}
+
+fn shortcut_root(browser: Browser, target: &str, aumid: &str) -> String {
+    let path = target.to_ascii_lowercase();
+    let channel = match browser {
+        Browser::Chrome if path.contains("chrome beta") => Some("chrome.beta"),
+        Browser::Chrome if path.contains("chrome dev") => Some("chrome.dev"),
+        Browser::Chrome if path.contains("chrome sxs") => Some("chrome.sxs"),
+        Browser::Edge if path.contains("edge beta") => Some("msedge.beta"),
+        Browser::Edge if path.contains("edge dev") => Some("msedge.dev"),
+        Browser::Brave if path.contains("brave-browser-beta") || path.contains("brave-browser beta") => Some("brave.beta"),
+        Browser::Brave if path.contains("brave-browser-dev") || path.contains("brave-browser dev") => Some("brave.dev"),
+        Browser::Brave if path.contains("brave-browser-nightly") || path.contains("brave-browser nightly") => Some("brave.nightly"),
+        _ => None,
+    };
+    if let Some(root) = channel {
+        return root.into();
+    }
+    if let Some(p) = profile(aumid, target).or_else(|| profile(aumid, "")) {
+        if p.browser == browser {
+            return p.family;
+        }
+    }
+    match browser {
+        Browser::Chrome => "chrome",
+        Browser::Edge => "msedge",
+        Browser::Brave => "brave",
+    }
+    .into()
+}
+
+/// A profile shortcut is defined by the program it starts and its `--profile-directory` argument.
+/// Chromium derives the window's AUMID from those, so a stale or generic shortcut AUMID must not
+/// make one profile's shortcut look like another profile's.
+pub fn shortcut_profile_key(target: &str, arguments: &str, aumid: &str) -> Option<String> {
+    if target.is_empty() {
+        return None;
+    }
+    let directory = profile_directory(arguments)?;
+    let browser = shortcut_browser(target)?;
+    let clean = sanitized_directory(&directory);
+    let root = shortcut_root(browser, target, aumid);
+    let identity = if clean.is_empty() || clean == "default" { root } else { format!("{root}.userdata.{clean}") };
+    profile_key(&identity, "")
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -165,8 +245,13 @@ impl Catalog<'_> {
             button.launch = self.rules.links.get(&button.key).cloned().or_else(|| link.or(exact).map(String::from));
             if button.badge == "?" {
                 button.launch = None;
+                button.icon = generic.unwrap_or(if exe.is_empty() { id } else { exe }).into();
+            } else {
+                // The browser's own profile avatar matches the profile in the browser window.
+                // Keep a linked shortcut or the app icon as the fallback when no avatar file exists.
+                let fallback = button.launch.as_deref().filter(|path| path.to_ascii_lowercase().ends_with(".lnk")).or(generic).or_else(|| (!exe.is_empty()).then_some(exe)).unwrap_or(id);
+                button.icon = format!("profile:{}|{fallback}", p.id);
             }
-            button.icon = button.launch.as_deref().or(generic).unwrap_or(id).into();
         }
         (button, mode)
     }
@@ -346,6 +431,42 @@ mod tests {
         assert_eq!(profile_key("Chrome.UserData.Profile5", EXE).as_deref(), Some("profile:chrome.userdata.profile5"));
         assert!(profile_key("Chrome.UserData.Profile5", r"C:\\Apps\other.exe").is_none());
         assert!(profile_key("Chrome.UserData.Incognito", EXE).is_none());
+    }
+    #[test]
+    fn shortcut_profile_uses_the_profile_directory_argument() {
+        let chrome = r"C:\Program Files\Google\Chrome\Application\chrome.exe";
+        assert_eq!(shortcut_profile_key(chrome, r#"--profile-directory="Default" --source-shortcut-location=desktop"#, "Chrome").as_deref(), Some("profile:chrome"));
+        assert_eq!(shortcut_profile_key(chrome, r#"--profile-directory="Profile 1""#, "Chrome").as_deref(), Some("profile:chrome.userdata.profile1"));
+        assert_eq!(shortcut_profile_key(chrome, r#"--profile-directory=Profile12"#, "").as_deref(), Some("profile:chrome.userdata.profile12"));
+        assert_eq!(shortcut_profile_key(chrome, r#"--foo --profile-directory="Profile 12""#, "Chrome").as_deref(), Some("profile:chrome.userdata.profile12"));
+        assert!(shortcut_profile_key(chrome, r#"--profile-directory="Guest""#, "Chrome").is_none());
+        assert!(shortcut_profile_key(chrome, r#"--profile-directory="Incognito""#, "Chrome").is_none());
+        assert!(shortcut_profile_key(chrome, r#"--not-profile-directory="Profile 1""#, "Chrome").is_none());
+        assert!(shortcut_profile_key(r"C:\Apps\other.exe", r#"--profile-directory="Profile 1""#, "").is_none());
+        let proxy = r"C:\Program Files\Google\Chrome\Application\chrome_proxy.exe";
+        assert_eq!(shortcut_profile_key(proxy, r#"--profile-directory="Profile 1""#, "").as_deref(), Some("profile:chrome.userdata.profile1"));
+        let edge_beta = r"C:\Program Files (x86)\Microsoft\Edge Beta\Application\msedge.exe";
+        assert_eq!(shortcut_profile_key(edge_beta, r#"--profile-directory="Profile 1""#, "").as_deref(), Some("profile:msedge.beta.userdata.profile1"));
+        let brave = r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe";
+        assert_eq!(shortcut_profile_key(brave, r#"--profile-directory="Profile 2""#, "").as_deref(), Some("profile:brave.userdata.profile2"));
+    }
+    #[test]
+    fn profile_groups_use_the_profile_avatar_icon_and_keep_a_fallback() {
+        let rules = Grouping { chrome: GroupMode::Profile, ..Default::default() };
+        let catalog = Catalog { apps: &[("Chrome", EXE)], shortcuts: &[], rules: &rules };
+        let windows = [window(1, "Chrome"), window(2, "Chrome.UserData.Profile1")];
+        let g = catalog.project(&[], &windows, &Groups::default());
+        for h in [1, 2] {
+            let b = &g.buttons[&g.owners[&h]];
+            assert!(b.icon.starts_with("profile:chrome"), "{:?}", b.icon);
+            assert!(b.icon.ends_with("|Chrome"), "{:?}", b.icon);
+            assert!(b.badge == "D" || b.badge == "1");
+        }
+        let shortcuts = [Shortcut { id: "Chrome.UserData.Profile1".into(), file: SHORTCUT.into(), program: String::new() }];
+        let catalog = Catalog { apps: &[("Chrome", EXE)], shortcuts: &shortcuts, rules: &rules };
+        let g = catalog.project(&[], &windows, &Groups::default());
+        let linked = &g.buttons[&g.owners[&2]];
+        assert_eq!(linked.icon, format!("profile:chrome.userdata.profile1|{SHORTCUT}"));
     }
     #[test]
     fn manual_order_returns_after_collapsing_and_late_identity() {

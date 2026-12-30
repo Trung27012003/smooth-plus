@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.58 - Smooth Plus by Zn1ght
+
+### English
+
+- Show the browser's real profile icon for each Chrome, Edge and Brave profile group in Profile mode, even when no profile shortcut is pinned or linked, with the generic browser icon as fallback.
+- Match linked profile shortcuts by their `--profile-directory` argument and executable, so profile icons stay tied to the correct profile, including profiles whose folder name contains spaces.
+
+### Vietnamese
+
+- Hiển thị đúng icon profile thật của Chrome, Edge và Brave cho từng nhóm profile trong chế độ Profile, kể cả khi chưa ghim hay liên kết shortcut profile; vẫn dùng icon trình duyệt mặc định làm dự phòng.
+- Nhận diện shortcut profile đã liên kết theo tham số `--profile-directory` và file chạy để icon profile luôn khớp đúng profile, kể cả tên thư mục có dấu cách.
+
 ## 1.0.57 - Smooth Plus by Zn1ght
 
 ### English

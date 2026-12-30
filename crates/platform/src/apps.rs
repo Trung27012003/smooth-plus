@@ -296,14 +296,93 @@ pub fn shortcut_profile(path: &str) -> Option<String> {
     let it: IShellItem2 = item(path).ok()?.cast().ok()?;
     let target = prop(&it, &PKEY_Link_TargetParsingPath);
     let aumid = prop(&it, &PKEY_AppUserModel_ID);
-    if target.is_empty() || !prop(&it, &PKEY_Link_Arguments).to_ascii_lowercase().contains("--profile-directory=") {
+    let arguments = prop(&it, &PKEY_Link_Arguments);
+    smooth_core::groups::shortcut_profile_key(&target, &arguments, &aumid)
+}
+
+fn profile_root(family: &str) -> Option<String> {
+    let relative = match family {
+        "chrome" => r"Google\Chrome\User Data",
+        "chrome.beta" | "chromebeta" => r"Google\Chrome Beta\User Data",
+        "chrome.dev" | "chromedev" => r"Google\Chrome Dev\User Data",
+        "chrome.sxs" | "chromesxs" => r"Google\Chrome SxS\User Data",
+        "msedge" => r"Microsoft\Edge\User Data",
+        "msedge.beta" => r"Microsoft\Edge Beta\User Data",
+        "msedge.dev" => r"Microsoft\Edge Dev\User Data",
+        "msedge.sxs" => r"Microsoft\Edge SxS\User Data",
+        "brave" | "bravesoftware.brave-browser" => r"BraveSoftware\Brave-Browser\User Data",
+        "brave.beta" => r"BraveSoftware\Brave-Browser-Beta\User Data",
+        "brave.dev" => r"BraveSoftware\Brave-Browser-Dev\User Data",
+        "brave.nightly" => r"BraveSoftware\Brave-Browser-Nightly\User Data",
+        _ => return None,
+    };
+    Some(Path::new(&std::env::var_os("LOCALAPPDATA")?).join(relative).to_string_lossy().into_owned())
+}
+
+fn profile_name(name: &str) -> String {
+    name.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '.').collect::<String>().to_ascii_lowercase()
+}
+
+fn profile_folder(root: &Path, suffix: &str) -> Option<PathBuf> {
+    if suffix.is_empty() || suffix == "default" {
+        return Some(root.join("Default"));
+    }
+    std::fs::read_dir(root).ok()?.flatten().map(|e| e.path()).find(|p| p.is_dir() && p.file_name().is_some_and(|n| profile_name(&n.to_string_lossy()) == suffix))
+}
+
+fn profile_picture(folder: &Path, browser: smooth_core::groups::Browser) -> Option<PathBuf> {
+    use smooth_core::groups::Browser;
+    let names: &[&str] = match browser {
+        Browser::Chrome => &["Google Profile.ico", "Google Profile Picture.png"],
+        Browser::Edge => &["Edge Profile.ico", "Edge Profile Picture.png"],
+        Browser::Brave => &["Brave Profile.ico", "Brave Profile Picture.png", "Brave Browser Profile.ico", "Brave Browser Profile Picture.png"],
+    };
+    if let Some(path) = names.iter().map(|n| folder.join(n)).find(|p| p.is_file()) {
+        return Some(path);
+    }
+    let rank = |p: &Path| {
+        let name = p.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        let ext = p.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+        (ext != "ico", name.len(), name)
+    };
+    std::fs::read_dir(folder)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .filter(|p| {
+            let name = p.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+            let ext = p.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
+            name.contains("profile") && (ext == "ico" || ext == "png")
+        })
+        .min_by_key(|p| rank(p))
+}
+
+/// The browser's own profile avatar, for a profile group with no linked shortcut icon.
+fn profile_avatar(identity: &str, px: i32) -> Option<Pixels> {
+    let p = smooth_core::groups::profile(identity, "")?;
+    if p.badge == "?" {
         return None;
     }
-    smooth_core::groups::profile_key(&aumid, &target)
+    let root = PathBuf::from(profile_root(&p.family)?);
+    let suffix = p.id.strip_prefix(&p.family).and_then(|rest| rest.strip_prefix(".userdata.")).unwrap_or("");
+    let folder = profile_folder(&root, suffix)?;
+    let picture = profile_picture(&folder, p.browser)?;
+    image::load(&picture.to_string_lossy(), px.max(1) as u32).ok()
 }
 
 /// The icon of an app id or of any file. `px` is the wanted size in pixels.
 pub fn icon(id: &str, px: i32) -> Option<Pixels> {
+    if let Some(spec) = id.strip_prefix("profile:") {
+        let (identity, fallback) = spec.split_once('|').unwrap_or((spec, ""));
+        if let Some(p) = profile_avatar(identity, px) {
+            return Some(image::trim(p));
+        }
+        if !fallback.is_empty() && !fallback.starts_with("profile:") {
+            return icon(fallback, px);
+        }
+        return None;
+    }
     if let Some(app) = id.strip_prefix(STEAM) {
         return steam_icon(app, px);
     }
@@ -639,6 +718,20 @@ mod tests {
         assert_eq!(date_secs("20261228") - date_secs("20261227"), 86_400);
         assert_eq!(date_secs("bad"), 0);
         assert_eq!(unrot13("Puebzr"), "Chrome");
+    }
+    #[test]
+    fn finds_real_profile_folders_and_prefers_the_ico_avatar() {
+        let root = std::env::temp_dir().join(format!("smooth-profile-avatar-{}", std::process::id()));
+        let folder = root.join("Profile 1");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("Google Profile Picture.png"), b"png").unwrap();
+        std::fs::write(folder.join("Google Profile.ico"), b"ico").unwrap();
+        assert_eq!(profile_folder(&root, "profile1"), Some(folder.clone()));
+        assert_eq!(profile_folder(&root, "profile2"), None);
+        assert_eq!(profile_folder(&root, "default"), Some(root.join("Default")));
+        assert_eq!(profile_picture(&folder, smooth_core::groups::Browser::Chrome), Some(folder.join("Google Profile.ico")));
+        let _ = std::fs::remove_dir_all(&root);
     }
     #[test]
     fn a_shortcut_with_arguments_does_not_own_the_program() {

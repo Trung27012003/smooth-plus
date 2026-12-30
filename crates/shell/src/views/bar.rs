@@ -724,7 +724,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                                 let i = label.bytes().map(|b| b as usize).sum::<usize>() % colors.len();
                                 smooth_core::color::rgb(colors[i])
                             });
-                            let left = info.is_some_and(|b| b.icon.to_ascii_lowercase().ends_with(".lnk"));
+                            let left = info.is_some_and(|b| b.icon.starts_with("profile:") || b.icon.to_ascii_lowercase().ends_with(".lnk"));
                             Drawn::Badged(b, label, color, left)
                         }
                         None => Drawn::Icon(b, 1.0),
