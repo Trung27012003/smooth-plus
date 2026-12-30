@@ -457,7 +457,11 @@ impl Page {
                 Drawn::Dot(col) => {
                     if live.dot.is_none() {
                         let f = Frame::new(cx.gfx, (self.size.w * 4.0, self.size.h * 2.0), 0.0, *col)?;
-                        kids.InsertAtBottom(&f.visual)?;
+                        if s.key.starts_with("notice:") {
+                            kids.InsertAtTop(&f.visual)?;
+                        } else {
+                            kids.InsertAtBottom(&f.visual)?;
+                        }
                         live.dot = Some(f);
                     }
                     let d = live.dot.as_ref().unwrap();
@@ -523,6 +527,14 @@ impl Page {
             };
             fade(&v, None, 0.0, out, Duration::ZERO)?;
             self.gone.push((self.above.clone(), v, Instant::now() + out));
+        }
+        // Notification badges must stay above icons even when an icon was recreated later.
+        // Ordinary dots (running indicators) intentionally remain behind the pictures.
+        for s in list.iter().filter(|s| s.key.starts_with("notice:")) {
+            if let Some(dot) = self.sprites.get(&s.key).and_then(|l| l.dot.as_ref()) {
+                kids.Remove(&dot.visual)?;
+                kids.InsertAtTop(&dot.visual)?;
+            }
         }
         self.out.sprites = list;
         Ok(())

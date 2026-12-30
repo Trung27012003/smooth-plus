@@ -457,6 +457,8 @@ pub struct State {
     pub top: Vec<os::stats::Process>,
 
     pub notes: Vec<os::notify::Note>,
+    /// Notifications acknowledged by opening Zalo, even if Windows keeps them in its history.
+    pub zalo_seen: HashSet<u32>,
     pub notes_denied: bool,
     pub toast: Option<Toast>,
     /// The threads of T3 Code, once they are known.
@@ -575,6 +577,7 @@ impl State {
             traffic: Default::default(),
             top: vec![],
             notes: vec![],
+            zalo_seen: HashSet::new(),
             notes_denied: false,
             toast: None,
             code: None,
@@ -917,7 +920,22 @@ impl State {
     }
     /// Does a program want the user?
     pub fn alert(&self, t: &Task) -> bool {
-        t.windows.iter().any(|w| self.attention.contains(w)) || !t.windows.is_empty() && self.t3().is_some_and(|a| a.id == t.id) && self.agents.iter().flatten().any(|a| a.phase.waits())
+        t.windows.iter().any(|w| self.attention.contains(w))
+            || self.is_zalo_task(t) && self.zalo_has_notification()
+            || !t.windows.is_empty() && self.t3().is_some_and(|a| a.id == t.id) && self.agents.iter().flatten().any(|a| a.phase.waits())
+    }
+    fn zalo_active(&self) -> bool {
+        self.wins.iter().any(|w| w.hwnd == self.active && self.is_zalo_window(w))
+    }
+    pub fn acknowledge_zalo_notes(&mut self) {
+        self.zalo_seen.retain(|id| self.notes.iter().any(|n| n.id == *id));
+        if self.zalo_active() {
+            let ids: Vec<_> = self.notes.iter().filter(|n| self.is_zalo_note(n)).map(|n| n.id).collect();
+            self.zalo_seen.extend(ids);
+        }
+    }
+    fn zalo_has_notification(&self) -> bool {
+        !self.zalo_active() && self.notes.iter().any(|n| !self.zalo_seen.contains(&n.id) && !self.cfg.alerts.muted.contains(&n.aumid) && self.is_zalo_note(n))
     }
     /// Whether a window or text belongs to Zalo.
     pub fn is_zalo_name(&self, s: &str) -> bool {
@@ -1034,5 +1052,26 @@ mod tests {
         assert!(st.is_zalo_note(&note("Zalo", "Zalo")));
         assert!(st.is_zalo_note(&note("", "com.vng.zalo")));
         assert!(!st.is_zalo_note(&note("Chrome", "Chrome")));
+        let pinned = task("Zalo.exe", &[]);
+        st.notes = vec![note("Zalo", "com.vng.zalo")];
+        // The initial Windows snapshot has no "new" IDs and Zalo may have no visible window.
+        assert!(st.alert(&pinned));
+        assert!(!st.alert(&task("chrome", &[8])));
+        st.active = 7;
+        st.acknowledge_zalo_notes();
+        assert!(!st.alert(&pinned));
+        st.active = 8;
+        assert!(!st.alert(&pinned));
+        let mut next = note("Zalo", "com.vng.zalo");
+        next.id = 2;
+        st.notes.push(next);
+        assert!(st.alert(&pinned));
+        st.cfg.alerts.muted.push("com.vng.zalo".into());
+        assert!(!st.alert(&pinned));
+        st.cfg.alerts.muted.clear();
+        st.notes.clear();
+        st.acknowledge_zalo_notes();
+        assert!(!st.alert(&pinned));
+        assert!(st.zalo_seen.is_empty());
     }
 }

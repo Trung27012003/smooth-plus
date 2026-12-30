@@ -1003,6 +1003,7 @@ impl App {
         if self.st.active != h {
             self.screen_time();
             self.st.active = h;
+            self.st.acknowledge_zalo_notes();
             self.refresh_keyboard(false);
             self.st.attention.remove(&h);
             self.dirty |= topic::APPS;
@@ -2228,6 +2229,10 @@ impl App {
             notify::Event::All(v, new) => {
                 self.st.notes_denied = false;
                 self.st.notes = visible_notes(v, &mut self.dismissed_notes);
+                self.st.acknowledge_zalo_notes();
+                // Existing Windows notifications also affect pinned icons, including Zalo without
+                // an enumerated window. Repaint Apps even when there are no newly arrived IDs.
+                self.dirty |= topic::APPS;
                 // Pictures of people go when their messages do.
                 let notes = &self.st.notes;
                 self.st.icons.borrow_mut().retain(|k, _| k.strip_prefix(FACE).is_none_or(|p| notes.iter().any(|n| n.face.as_ref().is_some_and(|f| f.path == p))));

@@ -1,5 +1,19 @@
 # Changes
 
+## 1.0.59 - Smooth Plus by Zn1ght
+
+### English
+
+- Show the Zalo notification dot for existing Windows notifications, including when Zalo has no enumerated window. Acknowledge those notifications when Zalo is opened.
+- Keep the red notification badge above the app icon instead of letting the icon cover it.
+- In Profile mode, resolved profile groups show only the profile avatar without the letter badge next to it; the `?` badge remains for unknown profiles.
+
+### Vietnamese
+
+- Hiện chấm thông báo Zalo cho cả thông báo đã có trong Windows, kể cả khi chưa tìm thấy cửa sổ Zalo. Đánh dấu đã xem khi mở Zalo.
+- Đưa chấm đỏ lên trên icon ứng dụng để không còn bị icon che.
+- Trong chế độ Profile, nhóm đã rõ profile chỉ hiện icon avatar, không hiện chữ huy hiệu kế bên; huy hiệu `?` vẫn giữ cho profile chưa xác định.
+
 ## 1.0.58 - Smooth Plus by Zn1ght
 
 ### English
