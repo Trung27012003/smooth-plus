@@ -69,6 +69,7 @@ fn results(query: &str) -> Vec<(Page, &'static str, Option<Island>)> {
         (General, "Language", "ngôn ngữ tiếng việt"),
         (Search, "Find files", "tìm tệp thư mục quét ổ đĩa file folder search scan"),
         (General, "Start with Windows", "khởi động cùng windows"),
+        (About, "Uninstall", "gỡ cài đặt xóa xoá remove uninstall odinstaluj"),
         (General, "What to call you", "tên hiển thị"),
         (General, "Step aside for games", "trò chơi game fullscreen"),
     ] {

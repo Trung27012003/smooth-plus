@@ -283,6 +283,7 @@ pub enum Act {
     ColorPicker,
     NightLight,
     Quit,
+    UninstallSelf,
     RestartExplorer,
 }
 

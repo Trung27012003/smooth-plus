@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.60 - Smooth Plus by Zn1ght
+
+### English
+
+- Add an Uninstall button under Quit in About so Smooth Plus can be removed from the computer directly, using Windows Installer for the MSI edition.
+
+### Vietnamese
+
+- Thêm nút Gỡ cài đặt dưới nút Thoát trong Giới thiệu để gỡ Smooth Plus khỏi máy trực tiếp, dùng Windows Installer cho bản MSI.
+
 ## 1.0.59 - Smooth Plus by Zn1ght
 
 ### English

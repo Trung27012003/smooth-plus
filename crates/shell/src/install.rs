@@ -13,7 +13,7 @@ use std::time::Duration;
 use windows::core::{w, Error, HSTRING};
 use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
-use windows::Win32::System::Registry::HKEY_CURRENT_USER;
+use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -172,6 +172,45 @@ pub fn uninstall() -> Done {
         let _ = std::fs::remove_dir(home());
     }
     Ok(())
+}
+
+/// The product code Windows Installer uses for the installed copy of Smooth Plus.
+fn msi_product() -> Option<String> {
+    const LISTS: [(HKEY, &str); 3] = [
+        (HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall"),
+        (HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+        (HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+    ];
+    let mut fallback = None;
+    for (root, list) in LISTS {
+        for key in util::reg_keys(root, list) {
+            if !(key.starts_with('{') && key.ends_with('}')) {
+                continue;
+            }
+            let path = format!("{list}\\{key}");
+            let name = util::reg_text(root, &path, "DisplayName").unwrap_or_default();
+            if !name.eq_ignore_ascii_case(APP) || util::reg_u32(root, &path, "WindowsInstaller") != Some(1) || util::reg_u32(root, &path, "NoRemove") == Some(1) {
+                continue;
+            }
+            if util::reg_text(root, &path, "DisplayVersion").is_some_and(|v| v.trim() == env!("CARGO_PKG_VERSION")) {
+                return Some(key);
+            }
+            fallback.get_or_insert(key);
+        }
+    }
+    fallback
+}
+
+/// Open the uninstaller used by this edition. The MSI closes this copy itself after the user confirms.
+pub fn uninstall_self() -> Result<(), String> {
+    if cfg!(feature = "msi") {
+        let code = msi_product().ok_or_else(|| tr("Could not find the uninstaller").to_string())?;
+        if util::run("msiexec.exe", &format!("/x {code}"), false) {
+            return Ok(());
+        }
+        return Err(tr("Windows did not allow it").into());
+    }
+    Command::new(exe()).arg("--uninstall").creation_flags(CREATE_NO_WINDOW.0).spawn().map(|_| ()).map_err(|_| tr("Could not find the uninstaller").to_string())
 }
 
 pub fn failed(e: &Error) {

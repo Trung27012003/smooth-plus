@@ -515,6 +515,13 @@ impl App {
                 crate::pick::colour(&self.link);
             }
             Act::Quit => self.quit(),
+            Act::UninstallSelf => {
+                self.expect();
+                self.close(false);
+                if let Err(e) = crate::install::uninstall_self() {
+                    self.say(tr("That did not work"), &e);
+                }
+            }
             Act::RestartExplorer => util::thread("explorer", || {
                 let mut pids: Vec<u32> = taskbar::explorer_bars().into_iter().map(wins::pid).collect();
                 pids.dedup();

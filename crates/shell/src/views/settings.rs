@@ -806,6 +806,7 @@ fn rows(l: &mut List, p: Page) {
             }
             l.note(tr("Free software under the GPL 3.0 licence. An independent project, not connected with Microsoft."));
             l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
+            l.button(tr("Uninstall"), tr("Remove Smooth Plus from this computer"), tr("Uninstall"), Act::UninstallSelf);
         }
     }
 }
