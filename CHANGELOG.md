@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.67 - Smooth Plus by Zn1ght
+
+### English
+
+- Add a close button to each window in Alt+Tab, plus a Close all windows button and a P shortcut to close every window from the switcher.
+
+### Vietnamese
+
+- Thêm nút đóng trên từng cửa sổ trong Alt+Tab, cùng nút Đóng mọi cửa sổ và phím tắt P để đóng tất cả cửa sổ ngay từ bảng chuyển cửa sổ.
+
 ## 1.0.66 - Smooth Plus by Zn1ght
 
 ### English

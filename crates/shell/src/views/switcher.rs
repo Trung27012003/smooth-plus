@@ -6,6 +6,8 @@ use smooth_core::rect;
 
 const PAD: f32 = 16.0;
 const HEAD: f32 = 32.0;
+const TOOLBAR: f32 = 34.0;
+const GAP: f32 = 8.0;
 
 /// Columns and tile size for `n` windows on this screen.
 fn grid(n: usize, ctx: Ctx) -> (usize, f32, f32) {
@@ -30,12 +32,20 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
         return (380.0, 130.0 + filter);
     }
     let (cols, w, h) = grid(n, ctx);
-    ((cols as f32 * w + 2.0 * PAD).max(260.0), n.div_ceil(cols) as f32 * h + 2.0 * PAD + filter)
+    ((cols as f32 * w + 2.0 * PAD).max(280.0), TOOLBAR + GAP + n.div_ceil(cols) as f32 * h + 2.0 * PAD + filter)
 }
 
 pub fn draw(ui: &mut Ui) {
     let (st, c) = (ui.st, ui.c);
     let mut a = ui.p.area().inset(PAD, PAD);
+    if !st.switch.is_empty() {
+        let mut toolbar = a.cut_top(TOOLBAR);
+        a.cut_top(GAP);
+        let label = format!("{} (P)", tr("Close all windows"));
+        let width = (ui.p.measure(&label, 13.0, 600) + 44.0).min(toolbar.w);
+        let s = ui.button(toolbar.cut_right(width), Some(g::DELETE), &label, Kind::Quiet, Act::CloseAllWindows);
+        s.tip = Some(label);
+    }
     if !st.draft(Field::Filter).is_empty() {
         let mut f = a.cut_top(34.0);
         a.cut_top(6.0);
@@ -60,12 +70,14 @@ pub fn draw(ui: &mut Ui) {
         s.role = Role::Radio(on);
         s.glow = None;
         let mut t = rect(r.x + 10.0, r.y + 5.0, r.w - 14.0, 22.0);
+        let close = t.cut_right(24.0).center(22.0, 22.0);
         ui.picture(&IconRef::App(id.clone()), t.cut_left(18.0).center(17.0, 17.0));
         t.cut_left(7.0);
         if i < 9 {
             ui.center(&(i + 1).to_string(), t.cut_right(18.0), 11.0, 600, c.faint);
         }
         ui.text(&title, t, 12.0, if on { 600 } else { 400 }, if on { c.text } else { c.dim });
+        ui.icon_button(close, g::CLOSE, &format!("{} {}", tr("Close"), title), Act::CloseWindow(*hwnd));
         let shot = rect(r.x + 7.0, r.y + 30.0, r.w - 14.0, r.h - 37.0);
         ui.p.fill(shot, 11.0, c.card);
         if win.minimized || st.cfg.context.presentation {
@@ -89,6 +101,22 @@ mod tests {
                 assert!(tw > 40.0, "{n} on {w}x{h}: {tw}");
             }
         }
+    }
+
+    #[test]
+    fn toolbar_and_filter_fit_inside_the_panel() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: smooth_core::config::Lang::En, accent: None };
+        let mut st = State::new(Default::default(), look);
+        st.wins.push(smooth_platform::wins::Win { hwnd: 1, title: "One".into(), aumid: String::new(), exe: String::new(), pid: 1, minimized: false, monitor: 1 });
+        st.wins.push(smooth_platform::wins::Win { hwnd: 2, title: "Two".into(), aumid: String::new(), exe: String::new(), pid: 1, minimized: false, monitor: 1 });
+        st.switch = vec![1, 2];
+        st.drafts.insert(Field::Filter, smooth_core::edit::TextBox::new("o"));
+        let ctx = Ctx { wrapped: 0, extra: 0, apps: 0, monitor: 0, w: 1920.0, h: 1080.0 };
+        let (w, h) = size(&st, ctx);
+        let (cols, tw, th) = grid(2, ctx);
+        assert_eq!(h, TOOLBAR + GAP + 40.0 + th + 2.0 * PAD);
+        assert_eq!(w, (cols as f32 * tw + 2.0 * PAD).max(280.0));
+        assert!(h <= ctx.h);
     }
 
     #[test]

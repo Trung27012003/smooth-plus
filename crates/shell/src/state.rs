@@ -217,6 +217,7 @@ pub enum Act {
     EndProcess(u32),
     Window(isize),
     CloseWindow(isize),
+    CloseAllWindows,
     Media(os::media::Cmd),
     Timer(i64),
     Focus,

@@ -1877,6 +1877,9 @@ impl App {
     }
     fn switch_key(&mut self, k: VIRTUAL_KEY) {
         let filter = !self.st.draft(Field::Filter).is_empty();
+        if switcher_close_all_key(k, filter) {
+            return self.close_all_switcher();
+        }
         match k {
             VK_ESCAPE => return self.end_switch(),
             VK_LEFT => return self.choose(-1),
@@ -1885,10 +1888,7 @@ impl App {
             VK_DELETE => {
                 if let Some(h) = self.st.switch.get(self.st.selected).copied() {
                     wins::close(h);
-                    self.st.switch.retain(|x| *x != h);
-                    self.switch_all.retain(|x| *x != h);
-                    self.st.selected = self.st.selected.min(self.st.switch.len().saturating_sub(1));
-                    self.dirty |= topic::VIEW;
+                    self.switcher_closed(h);
                 }
                 return;
             }
@@ -1909,6 +1909,25 @@ impl App {
             }
         }
         self.filter_switcher();
+    }
+    pub(crate) fn switcher_closed(&mut self, h: isize) {
+        self.st.switch.retain(|x| *x != h);
+        self.switch_all.retain(|x| *x != h);
+        self.st.selected = self.st.selected.min(self.st.switch.len().saturating_sub(1));
+        self.dirty |= topic::VIEW;
+        if self.st.switch.is_empty() && self.switch_all.is_empty() {
+            self.end_switch();
+        }
+    }
+    pub(crate) fn close_all_switcher(&mut self) {
+        let targets = std::mem::take(&mut self.switch_all);
+        for h in &targets {
+            wins::close(*h);
+        }
+        self.st.switch.clear();
+        self.st.selected = 0;
+        self.end_switch();
+        self.after(Tick::Windows, 200);
     }
     /// One row up or down.
     fn go_switcher(&mut self, dy: f32) {
@@ -2137,6 +2156,10 @@ fn switch_step(last: Option<Instant>, repeat: bool, mouse: bool, now: Instant) -
     !(repeat && (mouse || last.is_some_and(|t| now.saturating_duration_since(t) < SWITCH_HOLD)))
 }
 
+fn switcher_close_all_key(k: VIRTUAL_KEY, filtering: bool) -> bool {
+    k == VK_P && !filtering
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2207,6 +2230,14 @@ mod tests {
         assert!(pointer_moved(&mut origin, (505, 300)));
         assert_eq!(origin, None);
         assert!(pointer_moved(&mut origin, (500, 300)));
+    }
+
+    #[test]
+    fn switcher_p_closes_all_only_before_filtering_begins() {
+        assert!(switcher_close_all_key(VK_P, false));
+        assert!(!switcher_close_all_key(VK_P, true));
+        assert!(!switcher_close_all_key(VK_DELETE, false));
+        assert!(!switcher_close_all_key(VK_ESCAPE, false));
     }
 
     #[test]
