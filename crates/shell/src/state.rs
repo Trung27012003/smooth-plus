@@ -68,6 +68,8 @@ pub enum Menu {
     Folder(String),
     PutInFolder(String),
     StartApp(String),
+    StartSort,
+    StartPins,
     /// Asks first: many uninstallers do not.
     Uninstall(String),
     File(String),
@@ -201,6 +203,9 @@ pub enum Act {
     Pin(String),
     Unpin(String),
     StartPin(String, bool),
+    StartSwap(String, String),
+    StartMove(String, i32),
+    StartSortPins,
     Uninstall(String),
     HideApp(String),
     ChooseIcon(String),
@@ -458,6 +463,8 @@ pub struct State {
     pub top: Vec<os::stats::Process>,
 
     pub notes: Vec<os::notify::Note>,
+    /// Start pin being dragged and the candidate swap target; never written until drop.
+    pub start_drag: Option<(String, Option<String>)>,
     /// Tray balloons are not necessarily recorded in Windows' notification database.
     pub balloon_notes: Vec<(os::notify::Note, os::tray::Icon)>,
     balloon_latest: HashMap<(isize, u32), u32>,
@@ -582,6 +589,7 @@ impl State {
             traffic: Default::default(),
             top: vec![],
             notes: vec![],
+            start_drag: None,
             balloon_notes: vec![],
             balloon_latest: HashMap::new(),
             next_balloon_id: u32::MAX,

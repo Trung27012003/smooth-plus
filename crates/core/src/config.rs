@@ -27,6 +27,7 @@ impl Edge {
     }
 }
 choice!(Alignment { Center, Left, Right });
+choice!(StartSort { Recommended, Name, RecentlyUsed, RecentlyInstalled });
 choice!(BarShape { Islands, Joined, Divided });
 choice!(Priority { Normal, Keep, Fold, Overflow });
 choice!(Vertical { Center, Top, Bottom });
@@ -789,6 +790,7 @@ pub struct SearchCfg {
     pub recent: bool,
     /// Every app below the pins in Start; without it the search still finds them.
     pub all_apps: bool,
+    pub start_sort: StartSort,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -937,7 +939,7 @@ impl Default for WeatherCfg {
 }
 impl Default for SearchCfg {
     fn default() -> Self {
-        Self { engine: Engine::Google, files: true, recent: true, all_apps: true }
+        Self { engine: Engine::Google, files: true, recent: true, all_apps: true, start_sort: StartSort::Recommended }
     }
 }
 impl Default for Alerts {
@@ -1171,6 +1173,20 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn start_sort_and_pin_order_survive_restart_without_changing_dock_pins() {
+        assert_eq!(Config::parse("").search.start_sort, StartSort::Recommended);
+        for sort in StartSort::ALL {
+            let mut cfg = Config::default();
+            cfg.search.start_sort = *sort;
+            cfg.bar.pins = Some(vec!["dock-a".into(), "dock-b".into()]);
+            cfg.bar.start_pins = Some(vec!["start-c".into(), "start-a".into(), "start-b".into()]);
+            let restored = Config::parse(&toml::to_string_pretty(&cfg).unwrap());
+            assert_eq!(restored.search.start_sort, *sort);
+            assert_eq!(restored.bar.start_pins, cfg.bar.start_pins);
+            assert_eq!(restored.bar.pins, cfg.bar.pins);
+        }
+    }
     #[test]
     fn moving_over_a_locked_tile_works_in_both_directions() {
         use Island::*;

@@ -165,12 +165,30 @@ fn items(st: &State, sh: &Shared, mut ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
             v.extend(run.into_iter().map(|(glyph, label, act)| i(glyph, label, act)));
             v.push(None);
             v.extend(pins.into_iter().map(|(glyph, label, act)| i(glyph, label, act)));
+            let pinned = super::start::pinned(st);
+            if let Some(at) = pinned.iter().position(|p| p == id) {
+                v.push(None);
+                if at > 0 {
+                    v.push(i(g::LEFT, tr("Move earlier"), Act::StartMove(id.clone(), -1)));
+                }
+                if at + 1 < pinned.len() {
+                    v.push(i(g::RIGHT, tr("Move later"), Act::StartMove(id.clone(), 1)));
+                }
+            }
             if !gone.is_empty() {
                 v.push(None);
                 v.extend(gone.into_iter().map(|(glyph, label, act)| bad(glyph, label, act)));
             }
             v
         }
+        Menu::StartSort => smooth_core::config::StartSort::ALL
+            .iter()
+            .map(|sort| {
+                let sort = *sort;
+                i(if st.cfg.search.start_sort == sort { g::CHECK } else { ' ' }, super::start::sort_label(sort), Act::Set(Rc::new(move |c| c.search.start_sort = sort)))
+            })
+            .collect(),
+        Menu::StartPins => vec![i(g::MORE, tr("Name (A–Z)"), Act::StartSortPins), None, i(QUESTION, tr("Hold and drag to swap pinned apps"), Act::None)],
         Menu::Uninstall(id) => {
             // The question comes first, right under the pointer, so a second click hits nothing.
             let first = Item { glyph: QUESTION, label: question(st, id), act: Act::None, bad: false };

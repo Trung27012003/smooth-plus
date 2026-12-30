@@ -1,6 +1,7 @@
 //! Start and search are one panel: typing turns the first into the second.
 use crate::state::*;
 use crate::ui::*;
+use smooth_core::config::StartSort;
 use smooth_core::i18n::tr;
 use smooth_core::{rect, Rect};
 
@@ -12,6 +13,25 @@ const ROW: f32 = 50.0;
 /// The card next to the results: its picture, names and button, and a line for everything else that can be done.
 const CARD: f32 = 198.0;
 const LINE: f32 = 34.0;
+pub const PIN_DRAG: &str = "start-pin:";
+
+pub fn swap_pins(pins: &mut [String], from: &str, to: &str) -> bool {
+    let (Some(a), Some(b)) = (pins.iter().position(|p| p == from), pins.iter().position(|p| p == to)) else { return false };
+    if a == b {
+        return false;
+    }
+    pins.swap(a, b);
+    true
+}
+
+pub fn sort_label(sort: StartSort) -> &'static str {
+    tr(match sort {
+        StartSort::Recommended => "Recommended",
+        StartSort::Name => "Name (A–Z)",
+        StartSort::RecentlyUsed => "Recently used",
+        StartSort::RecentlyInstalled => "Recently installed",
+    })
+}
 
 /// What is pinned in Start: the user's choice, or else the taskbar's pins.
 pub fn pinned(st: &State) -> Vec<String> {
@@ -85,11 +105,32 @@ fn arrange<'a>(apps: &'a [smooth_platform::apps::App], recent_apps: &[(String, i
     picked
 }
 fn listed(st: &State) -> Vec<&smooth_platform::apps::App> {
-    if st.cfg.search.all_apps {
-        arrange(&st.apps, &st.recent_apps, &st.opened_apps)
-    } else {
-        vec![]
+    if !st.cfg.search.all_apps {
+        return vec![];
     }
+    if st.cfg.search.start_sort == StartSort::Recommended {
+        return arrange(&st.apps, &st.recent_apps, &st.opened_apps);
+    }
+    let mut apps: Vec<_> = st.apps.iter().collect();
+    let mut used = vec![0i64; st.apps.len()];
+    if st.cfg.search.start_sort == StartSort::RecentlyUsed {
+        for (key, time) in st.recent_apps.iter().chain(&st.opened_apps) {
+            if let Some(i) = opened_app(&st.apps, key) {
+                used[i] = used[i].max(*time);
+            }
+        }
+    }
+    let by_name = |a: &&smooth_platform::apps::App, b: &&smooth_platform::apps::App| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.id.cmp(&b.id));
+    match st.cfg.search.start_sort {
+        StartSort::Name => apps.sort_by(by_name),
+        StartSort::RecentlyInstalled => apps.sort_by(|a, b| b.added.cmp(&a.added).then_with(|| by_name(a, b))),
+        StartSort::RecentlyUsed => {
+            let times: std::collections::HashMap<_, _> = st.apps.iter().zip(used).map(|(a, t)| (a.id.as_str(), t)).collect();
+            apps.sort_by(|a, b| times[b.id.as_str()].cmp(&times[a.id.as_str()]).then_with(|| by_name(a, b)));
+        }
+        StartSort::Recommended => {}
+    }
+    apps
 }
 fn searching(st: &State) -> bool {
     !st.shown_draft(Field::Search).trim().is_empty()
@@ -161,10 +202,23 @@ fn recent(st: &State) -> usize {
     }
 }
 
-fn tile(ui: &mut Ui, r: Rect, id: &str) {
+fn tile(ui: &mut Ui, r: Rect, id: &str, pinned: bool) {
     let name = ui.st.app_name(id);
     let q = r.inset(4.0, 3.0);
-    ui.spot(q, &name, 16.0, Act::Launch(id.into())).alt = Act::Open(What::Menu(Menu::StartApp(id.into())));
+    let spot = ui.spot(q, &name, 16.0, Act::Launch(id.into()));
+    spot.alt = Act::Open(What::Menu(Menu::StartApp(id.into())));
+    if pinned {
+        spot.drag = Some(format!("{PIN_DRAG}{id}"));
+        spot.tip = Some(tr("Hold and drag to swap pinned apps").into());
+        if let Some((source, target)) = &ui.st.start_drag {
+            if source == id {
+                ui.p.fill(q, 16.0, ui.c.accent.alpha(0.14));
+            }
+            if target.as_deref() == Some(id) && source != id {
+                ui.p.stroke(q.inset(1.0, 1.0), 16.0, 2.0, ui.c.accent);
+            }
+        }
+    }
     let key = ui.st.cfg.bar.icons.get(id).map_or(id, |s| s.as_str());
     ui.picture(&IconRef::App(key.into()), rect(q.cx() - 20.0, q.y + 12.0, 40.0, 40.0));
     ui.center(&name, rect(q.x + 5.0, q.bottom() - 28.0, q.w - 10.0, 20.0), 12.0, 400, ui.c.text);
@@ -173,14 +227,16 @@ fn tile(ui: &mut Ui, r: Rect, id: &str) {
 pub fn body(ui: &mut Ui) {
     let (st, c) = (ui.st, ui.c);
     let mut a = ui.p.area();
-    ui.text(tr("Pinned"), a.cut_top(30.0).inset(6.0, 0.0), 13.0, 600, c.dim);
+    let mut head = a.cut_top(30.0);
+    ui.icon_button(head.cut_right(30.0), g::MORE, tr("Arrange pinned apps"), Act::Open(What::Menu(Menu::StartPins))).tip = Some(tr("Hold and drag to swap pinned apps").into());
+    ui.text(tr("Pinned"), head.inset(6.0, 0.0), 13.0, 600, c.dim);
     let pins = pinned(st);
     if pins.is_empty() {
         ui.text(tr("Right-click an app to pin it here"), a.cut_top(TILE).inset(6.0, 0.0), 13.0, 400, c.faint);
     }
     for row in pins.chunks(COLS) {
         for (id, r) in row.iter().zip(a.cut_top(TILE).columns(COLS, 0.0)) {
-            tile(ui, r, id);
+            tile(ui, r, id, true);
         }
     }
     if recent(st) > 0 {
@@ -199,11 +255,13 @@ pub fn body(ui: &mut Ui) {
     // The list takes a moment after the start.
     let all = listed(st);
     if !all.is_empty() {
-        ui.text(tr("All apps"), a.cut_top(34.0).inset(6.0, 0.0), 13.0, 600, c.dim);
+        let mut head = a.cut_top(34.0);
+        ui.button(head.cut_right(142.0).inset(0.0, 2.0), Some(g::MORE), tr("Sort apps"), Kind::Normal, Act::Open(What::Menu(Menu::StartSort))).tip = Some(sort_label(st.cfg.search.start_sort).into());
+        ui.text(tr("All apps"), head.inset(6.0, 0.0), 13.0, 600, c.dim);
     }
     for row in all.chunks(COLS) {
         for (app, r) in row.iter().zip(a.cut_top(TILE).columns(COLS, 0.0)) {
-            tile(ui, r, &app.id);
+            tile(ui, r, &app.id, false);
         }
     }
 }
@@ -378,5 +436,37 @@ mod tests {
         let opened = vec![("i2".to_string(), 500), (r"C:\Apps\O2.exe".to_string(), 90), (r"{GUID}\O4.lnk".to_string(), 80), ("o3".to_string(), 70)];
         let order: Vec<&str> = arrange(&apps, &tracked, &opened).iter().map(|a| a.id.as_str()).collect();
         assert_eq!(order, ["i2", "i3", "i4", "o2", "o4", "o3", "i1", "o1", "x"]);
+    }
+
+    #[test]
+    fn sorting_all_apps_never_reorders_the_pins() {
+        let mut st = example();
+        st.apps = vec![app("zebra", 10), app("beta", 30), app("alpha", 20)];
+        st.cfg.bar.start_pins = Some(vec!["zebra".into(), "alpha".into()]);
+        st.recent_apps = vec![("alpha".into(), 50)];
+        st.opened_apps = vec![(r"C:\Apps\BETA.exe".into(), 100)];
+        for (sort, expected) in [(StartSort::Name, ["alpha", "beta", "zebra"]), (StartSort::RecentlyInstalled, ["beta", "alpha", "zebra"]), (StartSort::RecentlyUsed, ["beta", "alpha", "zebra"])] {
+            st.cfg.search.start_sort = sort;
+            let ids: Vec<_> = listed(&st).into_iter().map(|a| a.id.as_str()).collect();
+            assert_eq!(ids, expected);
+            assert_eq!(pinned(&st), ["zebra", "alpha"]);
+        }
+        st.cfg.search.all_apps = false;
+        assert!(listed(&st).is_empty());
+    }
+
+    #[test]
+    fn dragging_swaps_exactly_two_pins_across_rows() {
+        let original: Vec<_> = (0..14).map(|i| format!("app-{i}")).collect();
+        let mut pins = original.clone();
+        assert!(swap_pins(&mut pins, "app-0", "app-13"));
+        assert_eq!((&pins[0], &pins[13]), (&original[13], &original[0]));
+        assert_eq!(&pins[1..13], &original[1..13]);
+        let saved = pins.clone();
+        assert!(!swap_pins(&mut pins, "app-0", "missing"));
+        assert!(!swap_pins(&mut pins, "app-0", "app-0"));
+        assert_eq!(pins, saved);
+        assert!(swap_pins(&mut pins, "app-0", "app-13"));
+        assert_eq!(pins, original);
     }
 }

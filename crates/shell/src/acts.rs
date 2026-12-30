@@ -142,6 +142,26 @@ impl App {
                 }
                 self.set(|c| c.bar.start_pins = Some(v));
             }
+            Act::StartSwap(from, to) => {
+                let mut pins = crate::views::start::pinned(&self.st);
+                if crate::views::start::swap_pins(&mut pins, &from, &to) {
+                    self.set(|c| c.bar.start_pins = Some(pins));
+                }
+            }
+            Act::StartMove(id, by) => {
+                let pins = crate::views::start::pinned(&self.st);
+                if let Some(index) = pins.iter().position(|p| p == &id) {
+                    let next = index as i64 + i64::from(by);
+                    if next >= 0 && (next as usize) < pins.len() {
+                        self.act(Act::StartSwap(id, pins[next as usize].clone()), at);
+                    }
+                }
+            }
+            Act::StartSortPins => {
+                let mut pins = crate::views::start::pinned(&self.st);
+                pins.sort_by_cached_key(|id| (self.st.app_name(id).to_lowercase(), id.clone()));
+                self.set(|c| c.bar.start_pins = Some(pins));
+            }
             Act::Uninstall(id) => {
                 self.expect();
                 self.close(false);

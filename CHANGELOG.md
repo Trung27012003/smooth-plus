@@ -1,5 +1,19 @@
 # Changes
 
+## 1.0.64 - Smooth Plus by Zn1ght
+
+### English
+
+- Add Start sorting: Recommended, Name (A–Z), Recently used and Recently installed. Remember the selected order without affecting pinned apps.
+- Hold and drag a pinned Start app onto another pinned app to swap them; highlight the destination and save only on a valid drop. Canceling or dropping outside the pins leaves their order unchanged.
+- Add alphabetical sorting for Start pins and Move earlier/later actions to app context menus. Keep Start pin order separate from Dock pin order.
+
+### Vietnamese
+
+- Thêm sắp xếp trong Start: Đề xuất, Tên (A–Z), Dùng gần đây và Mới cài đặt. Lưu lựa chọn mà không đổi thứ tự app đã ghim.
+- Nhấn giữ, kéo app đã ghim sang app khác để đổi chỗ; tô viền vị trí đích và chỉ lưu khi thả hợp lệ. Hủy hoặc thả ra ngoài vùng ghim không làm đổi thứ tự.
+- Thêm sắp xếp app đã ghim theo tên và Chuyển về trước/sau trong menu chuột phải. Thứ tự ghim Start độc lập với Dock.
+
 ## 1.0.63 - Smooth Plus by Zn1ght
 
 ### English

@@ -50,6 +50,11 @@ pub enum Grab {
         moved: bool,
     },
     Text(Field, Slot),
+    /// Reorder Start pins without touching the Dock's pins or launching the app.
+    StartPin {
+        id: String,
+        win: isize,
+    },
     /// An app being moved along the bar.
     App {
         id: String,
@@ -164,6 +169,16 @@ impl App {
                     return;
                 }
                 match (slot, drag.clone()) {
+                    (Slot::Sheet | Slot::Pop, Some(key)) if far > APP_DRAG && key.starts_with(crate::views::start::PIN_DRAG) && self.panel() == Some(&What::Start) => {
+                        let (slot, place) = (*slot, *place);
+                        let id = key[crate::views::start::PIN_DRAG.len()..].to_string();
+                        self.hide_tip();
+                        self.feel(n, slot, place, None);
+                        util::pressed(VK_ESCAPE);
+                        self.grab = Grab::StartPin { id: id.clone(), win: h };
+                        self.st.start_drag = Some((id, None));
+                        self.drag_start_pin(n, x, y);
+                    }
                     (Slot::Pop, Some(key)) if far > APP_DRAG && self.panel() == Some(&What::Widget(Island::Apps)) => {
                         let place = *place;
                         self.feel(n, Slot::Pop, place, None);
@@ -314,6 +329,7 @@ impl App {
                 let (f, slot) = (*f, *slot);
                 self.place_caret(n, slot, f, x, true);
             }
+            Grab::StartPin { .. } => self.drag_start_pin(n, x, y),
             Grab::Tray { .. } => self.drag_tray(n, x, y),
             Grab::App { from_menu: true, .. } => {
                 if self.screens[n].island(Island::Apps).is_some_and(|r| r.contains(x, y)) {
@@ -345,6 +361,24 @@ impl App {
                         self.dirty |= topic::VIEW;
                     }
                 }
+            }
+        }
+    }
+
+    fn drag_start_pin(&mut self, n: usize, x: f32, y: f32) {
+        if util::pressed(VK_ESCAPE) || self.panel() != Some(&What::Start) {
+            win::capture(None);
+            self.let_go();
+            return;
+        }
+        let target = self.screens[n]
+            .hit(&self.st, x, y)
+            .and_then(|(slot, place)| self.screens[n].spot(slot, place?))
+            .and_then(|(spot, _)| spot.drag.as_deref()?.strip_prefix(crate::views::start::PIN_DRAG).map(str::to_string));
+        if let Some((_, over)) = &mut self.st.start_drag {
+            if *over != target {
+                *over = target;
+                self.dirty |= topic::VIEW;
             }
         }
     }
@@ -636,7 +670,7 @@ impl App {
 
     fn press(&mut self, h: isize, button: Button, x: i32, y: i32) {
         let Some(n) = self.index(h) else { return };
-        if matches!(self.grab, Grab::Window | Grab::Island | Grab::Row(..)) {
+        if matches!(self.grab, Grab::Window | Grab::Island | Grab::Row(..) | Grab::StartPin { .. }) {
             // Any other button means "never mind".
             win::capture(None);
             return self.let_go();
@@ -749,7 +783,8 @@ impl App {
     fn release(&mut self, h: isize, button: Button, x: i32, y: i32) {
         let Some(n) = self.index(h) else { return };
         // A fast drag may arrive as a press and a release without a mouse move in between.
-        if matches!(self.grab, Grab::Window) || (button == Button::Left && (self.pressed_tile() == Some(h) || self.pressed_media() == Some(h))) {
+        let start_pin = matches!(&self.grab, Grab::StartPin { .. }) || matches!(&self.grab, Grab::Press { drag: Some(key), .. } if key.starts_with(crate::views::start::PIN_DRAG));
+        if matches!(self.grab, Grab::Window) || (button == Button::Left && (start_pin || self.pressed_tile() == Some(h) || self.pressed_media() == Some(h))) {
             self.moved(h, x, y);
         }
         self.cancel(Tick::TileDrag);
@@ -821,6 +856,15 @@ impl App {
                     if let Some((spot, from)) = self.screens[n].spot(slot, place).map(|(s, r)| (s.clone(), r)) {
                         let at = At { monitor, slot, from, x, y };
                         self.act(spot.act, at);
+                    }
+                }
+            }
+            Grab::StartPin { id, win } => {
+                let target = self.st.start_drag.take().and_then(|(_, target)| target);
+                self.dirty |= topic::VIEW;
+                if button == Button::Left && win == h && self.panel() == Some(&What::Start) {
+                    if let Some(target) = target {
+                        self.act(Act::StartSwap(id, target), At { monitor, slot: Slot::Sheet, from: Rect::default(), x, y });
                     }
                 }
             }
@@ -918,6 +962,10 @@ impl App {
                 }
             }
             Grab::Tray { opened, .. } => self.end_tray_drag(opened),
+            Grab::StartPin { .. } => {
+                self.st.start_drag = None;
+                self.dirty |= topic::VIEW;
+            }
             Grab::App { win, initial, .. } => self.cancel_app_drag(win, initial),
             Grab::Row(..) => {
                 self.st.arranging = None;

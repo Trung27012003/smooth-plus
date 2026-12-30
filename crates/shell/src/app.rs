@@ -2157,6 +2157,7 @@ impl App {
         self.close_menu();
         self.shown.tip = None;
         let Some(p) = self.shown.panel.take() else { return };
+        self.st.start_drag = None;
         keys::ALT_TAB.store(!self.run.trial && self.st.cfg.general.alt_tab, Relaxed);
         self.set_field(None);
         self.cancel_design();
