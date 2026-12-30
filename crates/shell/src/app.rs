@@ -109,6 +109,9 @@ const GIVE_BACK: u32 = 3;
 const CODE: Duration = Duration::from_secs(45);
 /// How often to look for a new version, in milliseconds.
 const LOOK: u64 = 6 * 60 * 60_000;
+/// How long after launch a full-screen window is given the benefit of the doubt while the media
+/// and audio workers start up.
+const STARTUP_SETTLE: Duration = Duration::from_millis(1500);
 
 /// What must be written to disk.
 #[derive(Default)]
@@ -210,6 +213,8 @@ pub struct App {
     game_full: Vec<isize>,
     /// Whether the audio worker is watching per-app sessions for full-screen playback detection.
     ambient_audio: bool,
+    /// Startup grace: until the media and audio workers have reported, a full-screen window may be a video.
+    started: Instant,
     reached: Vec<isize>,
     /// The screen where the pointer called the bar back.
     pub revealed: Option<isize>,
@@ -326,6 +331,7 @@ impl App {
             movie_full: vec![],
             game_full: vec![],
             ambient_audio: false,
+            started: Instant::now(),
             reached: vec![],
             revealed: None,
             game: false,
@@ -363,6 +369,9 @@ impl App {
         a.build()?;
         a.take_over();
         a.bind_keys();
+        // Settle full-screen coverage before the first frame is painted, so a video already
+        // playing at launch never has the Dock flash over it.
+        a.look_around();
         // Everything else arrives while the bar is already there.
         wins::watch(a.link.post(Msg::Windows));
         os::privacy::watch(a.link.post(Msg::InUse));
@@ -1022,6 +1031,7 @@ impl App {
                 self.dirty |= topic::PLAYERS;
             }
             Msg::Track(t) => {
+                let changed = playback_changed(st.track.as_ref(), t.as_ref());
                 let new = t.as_ref().and_then(|t| t.cover.clone());
                 match new {
                     Some(p) => {
@@ -1034,6 +1044,9 @@ impl App {
                 }
                 st.track = t;
                 self.dirty |= topic::MEDIA;
+                if changed && !self.covered.is_empty() {
+                    self.after(Tick::Look, 80);
+                }
             }
             Msg::Levels(v) => {
                 st.levels = v;
@@ -1613,6 +1626,15 @@ impl App {
         if system_game && !covered.is_empty() && game_full.is_empty() {
             game_full = covered.clone();
         }
+        // At launch the media and audio workers may not have reported yet. Hold the Dock back
+        // briefly over any full-screen window in Never mode, then let the normal check decide.
+        if self.st.cfg.bar.hide == Hide::Never && self.started.elapsed() < STARTUP_SETTLE {
+            for id in &covered {
+                if !game_full.contains(id) && !movie_full.contains(id) {
+                    movie_full.push(*id);
+                }
+            }
+        }
         if self.st.pending_max != maximized {
             self.st.pending_max = maximized;
             self.later(Tick::Maximized, 350);
@@ -1621,6 +1643,11 @@ impl App {
         if ambient != self.ambient_audio {
             self.ambient_audio = ambient;
             let _ = self.to.audio.send(audio::Cmd::Ambient(ambient));
+            if ambient {
+                // The worker may still have been starting when the first check ran; look again once
+                // its first session snapshot has had time to arrive.
+                self.after(Tick::Look, 160);
+            }
         }
         let game = self.st.cfg.games.step_aside && !game_full.is_empty();
         if game != self.game {
@@ -2773,6 +2800,15 @@ fn media_window(st: &State, h: isize) -> bool {
         same(&a.target) || same(file) || same(exe_stem(&a.target))
     })
 }
+/// Did the app or playing state of the media session change, so full-screen video detection may
+/// need another look?
+fn playback_changed(before: Option<&media::Track>, after: Option<&media::Track>) -> bool {
+    match (before, after) {
+        (Some(a), Some(b)) => a.playing != b.playing || !a.app.eq_ignore_ascii_case(&b.app),
+        (None, None) => false,
+        _ => true,
+    }
+}
 /// Some players keep Windows' media session on an older paused tab while the full-screen video is audible.
 fn audible_window(st: &State, h: isize) -> bool {
     st.wins.iter().find(|w| w.hwnd == h).is_some_and(|w| !w.exe.is_empty() && st.sound.sessions.iter().any(|s| s.playing && s.exe.eq_ignore_ascii_case(&w.exe)))
@@ -2853,6 +2889,31 @@ mod tests {
         assert!(should_hide(Hide::Covered, true, false, false, false));
         assert!(should_hide(Hide::Always, false, false, false, false));
         assert!(should_hide(Hide::Always, true, false, false, false));
+    }
+
+    #[test]
+    fn playback_changes_trigger_another_full_screen_check() {
+        let track = |app: &str, playing| media::Track {
+            app: app.into(),
+            title: String::new(),
+            artist: String::new(),
+            cover: None,
+            playing,
+            position: 0.0,
+            duration: 0.0,
+            at: Instant::now(),
+            can_next: false,
+            can_prev: false,
+            can_seek: false,
+            sources: 1,
+        };
+        let (a, b) = (track("Chrome", true), track("chrome", true));
+        assert!(!playback_changed(Some(&a), Some(&b)));
+        assert!(!playback_changed(None, None));
+        assert!(playback_changed(None, Some(&a)));
+        assert!(playback_changed(Some(&a), None));
+        assert!(playback_changed(Some(&a), Some(&track("Chrome", false))));
+        assert!(playback_changed(Some(&a), Some(&track("msedge.exe", true))));
     }
 
     #[test]

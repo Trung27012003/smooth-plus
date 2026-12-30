@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.54 - Smooth Plus by Zn1ght
+
+### English
+
+- Fix the Dock briefly showing over a full-screen video when Smooth Plus starts; it now waits for the media and audio state before deciding, and re-checks as soon as playback information arrives.
+
+### Vietnamese
+
+- Sửa lỗi Dock thoáng hiện trên video toàn màn hình khi vừa khởi động Smooth Plus; giờ Dock chờ trạng thái media và âm thanh trước khi quyết định, và kiểm tra lại ngay khi có thông tin phát lại.
+
 ## 1.0.53 - Smooth Plus by Zn1ght
 
 ### English
