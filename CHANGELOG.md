@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.65 - Smooth Plus by Zn1ght
+
+### English
+
+- Rename the new-version button in About from “See what is new” to “Update now”. It opens the same update panel as the update icon, where the new version can be downloaded and installed.
+
+### Vietnamese
+
+- Đổi nút báo bản mới trong Giới thiệu từ “Xem điểm mới” thành “Cập nhật ngay”. Nút mở cùng bảng cập nhật như icon cập nhật để tải và cài phiên bản mới.
+
 ## 1.0.64 - Smooth Plus by Zn1ght
 
 ### English
