@@ -641,13 +641,37 @@ pub fn level_color(c: &Palette, level: u8) -> Color {
     }
 }
 
+/// Measure the grip, Start, and overflow button exactly as they are painted.
+pub(crate) struct AppStrip {
+    leading: f32,
+    start: f32,
+    pub slot: f32,
+    grip: f32,
+}
+impl AppStrip {
+    pub fn new(bar: &Bar, width: f32) -> Self {
+        let compact = width < 1024.0;
+        let padding = bar.geometry.padding as f32;
+        let slot = if compact { bar.app_slot().min((bar.icon_size + 6.0).max(36.0)) } else { bar.app_slot() };
+        Self { leading: if compact { padding.min(2.0) } else { padding }, start: slot.max(bar.geometry.start_size as f32 + 6.0), slot, grip: if compact { 12.0 } else { padding.max(16.0) } }
+    }
+    pub fn fixed(&self) -> f32 {
+        self.leading + self.start + self.grip
+    }
+}
+
 fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let c = f.c;
     let bar = &st.cfg.bar;
     let icon = bar.icon_size;
-    let padding = bar.geometry.padding as f32;
-    f.gap(padding);
-    f.add(bar.start_slot(), |ui, r| {
+    let strip = if f.vertical {
+        let padding = bar.geometry.padding as f32;
+        AppStrip { leading: padding, start: bar.start_slot(), slot: bar.app_slot(), grip: padding }
+    } else {
+        AppStrip::new(bar, ctx.w)
+    };
+    f.gap(strip.leading);
+    f.add(strip.start, |ui, r| {
         let icon = bar.geometry.start_size as f32;
         let a = r.center((r.w - 2.0).min(42.0), r.h - 4.0);
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: Drawn::Mark, magnify: true });
@@ -658,13 +682,18 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     // The search box on the bar is typed into directly; its results appear above the bar.
     if !f.vertical && bar.search_shown(ctx.w) {
         f.add(Bar::SEARCH_SLOT, |ui, r| {
-            let active = ui.st.bar_search;
+            let active = ui.st.bar_search && ui.st.monitor == ctx.monitor;
             let q = r.center((Bar::SEARCH_SLOT - 8.0).min(150.0), (r.h - 8.0).min(30.0));
             ui.p.fill(q, q.h / 2.0, if active { c.raised } else { c.well });
             let mut a = q.inset(8.0, 0.0);
             ui.p.icon(g::SEARCH, a.cut_left(13.0), 13.0, if active { c.accent } else { c.dim });
             a.cut_left(4.0);
-            ui.edit(a, Field::Search, tr("Search apps, files and the web"), 10.5);
+            let hint = tr("Search apps, files and the web");
+            if active {
+                ui.edit(a, Field::Search, hint, 10.5);
+            } else {
+                ui.text(hint, a, 10.5, 400, c.faint);
+            }
             let s = ui.spot(q, tr("Search"), q.h / 2.0, if active { Act::Field(Field::Search) } else { Act::SearchBar });
             s.role = Role::Field;
             s.detail = tr("Search apps, files and the web").into();
@@ -689,7 +718,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let tasks = st.tasks_on(ctx.monitor);
     let n = tasks.len().min(ctx.apps);
     for t in &tasks[..n] {
-        f.add(bar.app_slot(), |ui, r| {
+        f.add(strip.slot, |ui, r| {
             let name = st.app_name(&t.id);
             let on = t.windows.contains(&st.active);
             let alert = st.alert(t);
@@ -782,13 +811,37 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         });
     }
     if n < tasks.len() || ctx.extra != 0 {
-        f.add(bar.app_slot(), |ui, r| {
+        f.add(strip.slot, |ui, r| {
             let alert = tasks[n..].iter().any(|t| st.alert(t));
-            ui.p.icon(g::MORE, r, 16.0, if alert { c.warn } else { c.dim });
-            ui.spot(r.center(r.w - 2.0, r.h - 4.0), tr("More apps"), 11.0, Act::Toggle(What::Widget(Island::Apps)));
+            let hidden = tasks.len() - n;
+            let active = tasks[n..].iter().any(|t| t.windows.contains(&st.active));
+            let color = if alert {
+                c.warn
+            } else if active {
+                c.accent
+            } else {
+                c.dim
+            };
+            let mut label = tr("More apps").to_owned();
+            if hidden == 0 {
+                ui.p.icon(g::MORE, r, 16.0, color);
+            } else {
+                label.push_str(&format!(" ({hidden})"));
+                let count = if hidden > 99 { "99+".into() } else { format!("+{hidden}") };
+                ui.center(&count, r, 12.0, 600, color);
+            }
+            ui.spot(r.center(r.w - 2.0, r.h - 4.0), &label, 11.0, Act::Toggle(What::Widget(Island::Apps))).tip = Some(label.clone());
         });
     }
-    f.gap(padding);
+    if f.vertical {
+        f.gap(strip.grip);
+    } else {
+        f.add(strip.grip, |ui, r| {
+            let label = tr("Drag to resize the app area");
+            ui.p.fill(r.center(3.0, 16.0), 1.5, c.dim);
+            ui.spot(r.inset(0.0, 4.0), label, 5.0, Act::ResizeApps).tip = Some(label.into());
+        });
+    }
 }
 
 /// What an agent is up to.

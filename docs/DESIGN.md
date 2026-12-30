@@ -229,8 +229,8 @@ process means nothing. An app counts as gone when its entry is, and only then do
 
 ## Updating
 
-`shell/update.rs` does it, `core/release.rs` reads what GitHub says. Smooth looks 40 seconds after it starts and every six hours, and tells about each
-version once. It never installs anything by itself.
+`shell/update.rs` does it, `core/release.rs` reads what GitHub says. Smooth checks on request from
+Settings → About or the update panel in Quick settings. Download and installation require a separate click on Update now.
 
 A release counts if it is neither a draft nor a preview, its number is higher, and it has a file `smooth.exe` in this repository with a
 SHA-256 sum. The sum is the one GitHub works out for every uploaded file, and nothing is run before it matches. It guards against a broken download, not

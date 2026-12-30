@@ -61,7 +61,7 @@ impl App {
                     self.set(|c| c.bar.move_to(Island::Apps, target));
                 }
             }
-            Act::None | Act::Slide(_) => {}
+            Act::None | Act::Slide(_) | Act::ResizeApps => {}
             Act::Open(What::Menu(m)) => {
                 // A menu of the bar has nothing to do with the panel that is open next to it.
                 if matches!(at.slot, Slot::Bar(i) if self.panel().is_some_and(|p| grows_from(&self.st, p) != Some(i))) {
@@ -559,13 +559,7 @@ impl App {
                 self.dirty |= topic::VIEW | topic::LIMITS;
             }
             Act::LookForUpdate => self.look_for_update(),
-            Act::Update => {
-                if let (Some(r), false) = (self.st.update.newer().cloned(), self.st.update.busy()) {
-                    self.st.update.stage = Stage::Fetching(0.0);
-                    self.dirty |= topic::UPDATE;
-                    crate::update::fetch(&self.link, r, self.run.trial);
-                }
-            }
+            Act::Update => self.install_update(),
             Act::ColorPicker => {
                 self.close(false);
                 crate::pick::colour(&self.link);

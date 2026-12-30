@@ -11,7 +11,7 @@
 Smooth Plus takes the place of the taskbar, the Start menu, Alt+Tab and the quick settings. It is one native program
 written in Rust, drawn by the compositor that Windows itself uses. No browser engine, no background service, no account.
 
-> **Current release: 1.0.30** ([download](https://github.com/Z-n1ght/smooth-plus/releases/latest)) for Windows 11 x64.
+> **GitHub Releases** ([download](https://github.com/Trung27012003/smooth-plus/releases/latest)) for Windows 11 x64.
 > It runs natively and is careful with your taskbar. `smooth.exe --try` starts it beside the normal taskbar and changes nothing.
 
 ## Smooth Plus by Zn1ght (English first)
@@ -43,7 +43,7 @@ Smooth Plus by **Zn1ght** is a community modification of [Smooth by fursonek](ht
 - **Shortcuts fixed:** Ctrl+Esc opens Start, Win+Ctrl+V opens the sound page, and releasing Win after another modifier does not open Start by mistake.
 
 **Author and maintainer:** Zn1ght
-**Repository:** [github.com/Z-n1ght/smooth-plus](https://github.com/Z-n1ght/smooth-plus)
+**Repository:** [github.com/Trung27012003/smooth-plus](https://github.com/Trung27012003/smooth-plus)
 **Upstream source:** [github.com/fursonek/smooth](https://github.com/fursonek/smooth)
 **Modified project:** Smooth Plus by Zn1ght, released under the applicable terms of the upstream GPL-3.0 project.
 
@@ -63,8 +63,17 @@ Smooth Plus by **Zn1ght** là bản mod cộng đồng dựa trên [Smooth của
 - Ảnh xem trước được giữ lại khi khởi động lại Smooth Plus. Nếu cửa sổ đã thu nhỏ mà chưa có ảnh lưu, mở cửa sổ đó lên một lần để Smooth Plus chụp lại.
 - Đồng hồ trên dock mặc định hiện giây, kể cả khi nâng cấp từ file cấu hình cũ. Có thể tắt trong *Cài đặt → System tray → Hiện giây*.
 
+**Cập nhật từ GitHub trên máy tính**
+
+Mở **Cài đặt → Giới thiệu → Kiểm tra cập nhật** để tìm bản mới trên [GitHub Releases](https://github.com/Trung27012003/smooth-plus/releases).
+Bạn cũng có thể bấm biểu tượng mũi tên vòng tròn trong **Cài đặt nhanh** để xem thay đổi.
+Smooth Plus không kiểm tra ngầm. Chỉ khi bạn bấm **Cập nhật ngay**, ứng dụng mới tải bản mới, kiểm tra SHA-256, cài và mở lại.
+Đẩy mã lên nhánh main chưa tạo bản cập nhật. Workflow release chạy khi đẩy tag dạng `v1.0.73` khớp phiên bản và CHANGELOG.md.
+
 **Các tính năng của bản mod:**
 - **Dock:** gộp hộp trạng thái và nút icon ẩn thành một dock, thêm nút Home và Task Manager; mọi icon kéo thả được giữa dock và bảng icon ẩn. Mặc định mới: dock chia ô nền tối, ẩn ô Home, ẩn bớt widget và tự ẩn.
+- **Hiện thêm ứng dụng:** Kéo vạch dọc ở mép phải cụm ứng dụng trên thanh ngang sang phải. Khi thanh đã rộng hết màn hình mà vẫn còn ứng dụng ẩn, kéo tiếp để thu gọn khoảng cách biểu tượng. Bấm +N để xem phần còn lại.
+- **Tìm kiếm:** Mở kết quả hoặc đóng tìm kiếm sẽ xóa từ khóa. Trong Alt+Tab, gõ P để lọc cửa sổ như Postman. Muốn đóng tất cả cửa sổ, dùng nút riêng.
 - **Tự ẩn thông minh:** dock trồi lên khi con trỏ chạm mép dưới lúc xem phim hoặc cửa sổ maximize, nhường mép cho game full-screen, và tự thu lại ngay khi con trỏ rời dock vào cửa sổ khác ở gần mép dưới — không còn nằm che ô soạn tin nhắn Zalo hay các ô nhập liệu.
 - **Tìm kiếm trên dock:** ô tìm kiếm ngay bên phải Start, gõ trực tiếp vào đó và bật/tắt trong *Cài đặt → Taskbar*. Gõ tiếng Việt bằng bộ gõ Telex (IME) hiện chữ đang ghép và gợi ý app ngay; kết quả căn giữa trên dock.
 - **Menu Start:** bắt đầu từ mép trái của dock thay vì lệch sang trái; All apps giữ 3 app mới cài và 3 app mới mở ở đầu danh sách.
@@ -76,7 +85,7 @@ Smooth Plus by **Zn1ght** là bản mod cộng đồng dựa trên [Smooth của
 - **Sửa phím tắt:** Ctrl+Esc mở Start, Win+Ctrl+V mở trang âm thanh, nhả phím Win sau phím khác không còn mở nhầm Start.
 
 **Tác giả và maintainer:** Zn1ght
-**Kho mã nguồn:** [github.com/Z-n1ght/smooth-plus](https://github.com/Z-n1ght/smooth-plus)
+**Kho mã nguồn:** [github.com/Trung27012003/smooth-plus](https://github.com/Trung27012003/smooth-plus)
 **Nguồn upstream:** [github.com/fursonek/smooth](https://github.com/fursonek/smooth)
 **Tên dự án hiện tại:** Smooth Plus by Zn1ght.
 
@@ -128,10 +137,13 @@ shortcut); when Zalo is not running it opens the Windows Snipping Tool instead.
 
 ![Smooth Plus 1.0.24: Vietnamese lunar dates, sample clipboard history and a close-up of the divided dock with search and clock seconds](docs/images/calendar-dock-1.0.24.webp)
 
+**More room for apps.** Drag the grip at the right end of the horizontal app strip to adjust the maximum taskbar width.
+When the bar is full, keep dragging right to reduce icon spacing. Click +N to reach the remaining apps.
+
 **Search on the dock.** The search box right of Start is typed into directly and can be switched on or off under
 *Settings → Taskbar → Search box on the taskbar*. Suggestions appear as you type, including while the Windows Vietnamese
 Telex input method is still composing; results open centred over the dock. When the search box is focused, the search
-results replace the Start menu.
+results replace the Start menu. Closing search or launching a result clears the query.
 
 **Start and search** open with the Windows key: apps, Steam games, more than 100 Windows Settings pages, files, sums, a few words with a meaning
 of their own (`timer 10`, `yt lo-fi`, `gh rust`), and the web. Each Windows Settings group can be switched on or off under
@@ -140,6 +152,7 @@ its file is, or uninstalls it. The Start menu begins at the left edge of the doc
 installed and 3 most recently opened apps at the top.
 
 **Alt+Tab** shows live windows. Type to filter, press a number to jump, Delete to close.
+P filters windows like other letters. Use the dedicated button to close all windows.
 
 **AI plan limits** of all your accounts are one small mark on the bar, a ring for each that empties as the plan is used,
 quiet until little is left. A click shows how much of every limit is left, when it starts over, and whether it will last at
@@ -226,7 +239,7 @@ Replacing a part of the system is only acceptable if it can never leave you with
 
 ## Getting it
 
-Download the latest release from [github.com/Z-n1ght/smooth-plus/releases](https://github.com/Z-n1ght/smooth-plus/releases):
+Download the latest release from [github.com/Trung27012003/smooth-plus/releases](https://github.com/Trung27012003/smooth-plus/releases):
 
 - `Smooth-Plus-<version>-x64.msi` — the installer for Windows 11 x64. It installs for the current user in
   `%LOCALAPPDATA%\Programs\Smooth Plus`. Open **Smooth Plus** from Start. The package is unsigned and Windows may show a
@@ -235,10 +248,11 @@ Download the latest release from [github.com/Z-n1ght/smooth-plus/releases](https
   newer release from this repository (or your own HTTPS manifest with SHA-256). Quit Smooth Plus from its bar menu before
   installing a newer MSI.
 
-Updates are also available inside the app: open **Quick settings → New version** (the circular-arrow button) to read
-what changed and install it, or press **Update now** in *Settings → About* to fetch the latest GitHub release, verify it,
-install it and reopen Smooth Plus directly, with a rollback guard.
-Turn automatic checks off under *Settings → About → Look for new versions*. Use
+Choose **Settings → About → Look for new versions** or **Quick settings → New version** (the circular arrow)
+to check [GitHub Releases](https://github.com/Trung27012003/smooth-plus/releases) on demand.
+Smooth Plus only downloads, verifies and installs the release when you select **Update now**.
+
+Use
 *Settings → Apps → Installed apps → Smooth Plus* to remove the MSI version. Settings, to-dos, events and the clipboard
 stash live in `%LOCALAPPDATA%\Smooth Plus` and survive upgrades and removal.
 
@@ -279,13 +293,13 @@ time at rest comes from reading the load for the islands every two seconds, and 
 
 ## Privacy
 
-There is no telemetry and no account. The MSI build uses Windows Installer for upgrades. Standalone builds can check GitHub
-for new versions a few times a day. Turn that off under *Settings → About*. GitHub receives an address and the name of the
+There is no telemetry and no account. The MSI build uses Windows Installer for upgrades. Smooth Plus checks for
+new versions only on request. GitHub receives an IP address and the name of the
 program. Other network features depend on what you enable.
 
 | | |
 |---|---|
-| New versions | nothing about you or your computer, to [GitHub](https://github.com/Z-n1ght/smooth-plus/releases) |
+| New versions | nothing about you or your computer, to [GitHub](https://github.com/Trung27012003/smooth-plus/releases) |
 | Weather | what you type to find your town, then its coordinates, to [Open-Meteo](https://open-meteo.com) |
 | GitHub activity | your public contributions page, once you enter a user name |
 | Calendars | the `.ics` addresses you add |

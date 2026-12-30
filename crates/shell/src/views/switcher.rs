@@ -41,7 +41,7 @@ pub fn draw(ui: &mut Ui) {
     if !st.switch.is_empty() {
         let mut toolbar = a.cut_top(TOOLBAR);
         a.cut_top(GAP);
-        let label = format!("{} (P)", tr("Close all windows"));
+        let label = tr("Close all windows").to_owned();
         let width = (ui.p.measure(&label, 13.0, 600) + 44.0).min(toolbar.w);
         let s = ui.button(toolbar.cut_right(width), Some(g::DELETE), &label, Kind::Quiet, Act::CloseAllWindows);
         s.tip = Some(label);

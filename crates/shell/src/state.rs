@@ -247,6 +247,7 @@ pub enum Act {
     Field(Field),
     /// Type into the search box on the bar.
     SearchBar,
+    ResizeApps,
     Submit(Field),
     Slide(Slide),
     Result(usize),
@@ -690,6 +691,14 @@ impl State {
     pub fn shown_draft(&self, f: Field) -> String {
         self.drafts.get(&f).map_or(String::new(), |t| t.display_text())
     }
+    pub fn clear_search(&mut self) {
+        self.bar_search = false;
+        self.drafts.remove(&Field::Search);
+        self.results.clear();
+        self.search_page = 0;
+        self.search_files = false;
+        self.file_searching = false;
+    }
     /// One query for instant apps, delayed file scans and returned snapshots. Reading only
     /// committed text here would leave IME users waiting for Enter before files are searched.
     pub fn search_query(&self) -> String {
@@ -1023,6 +1032,26 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn leaving_search_discards_the_query_and_ime_but_keeps_other_fields() {
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: smooth_core::config::Lang::Vi, accent: None });
+        st.drafts.insert(Field::Todo, TextBox::new("giữ lại"));
+        for bar in [true, false] {
+            st.bar_search = bar;
+            let mut text = TextBox::new("tìm ");
+            text.set_preedit("kiếm", 4);
+            st.drafts.insert(Field::Search, text);
+            st.search_page = 2;
+            st.search_files = true;
+            assert_eq!(st.search_query(), "tìm kiếm");
+            st.clear_search();
+            assert_eq!(st.search_query(), "");
+            assert!(!st.bar_search && !st.search_files);
+            assert_eq!(st.search_page, 0);
+            assert_eq!(st.draft(Field::Todo), "giữ lại");
+        }
+    }
+
     #[test]
     fn window_previews_keep_their_order_when_switching_between_them() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: smooth_core::config::Lang::En, accent: None });

@@ -37,6 +37,13 @@ pub enum Grab {
     Desktop,
     /// The slider and its box, and whether it is one of the thick ones.
     Slide(Slide, Rect, bool),
+    ResizeApps {
+        win: isize,
+        x: f32,
+        width: u8,
+        gap: u8,
+        crowded: bool,
+    },
     /// Holding the volume button and dragging sideways: left is quieter, right is louder.
     Volume {
         win: isize,
@@ -78,6 +85,19 @@ pub enum Grab {
         /// Started from the docked player, so letting go outside it puts the island back.
         docked: bool,
     },
+}
+
+/// The width limit is centred. Beyond full width, trade icon spacing for more visible tasks.
+/// Always use the original settings so reversing the gesture does not accumulate rounding errors.
+fn resize_apps(width: u8, gap: u8, crowded: bool, screen: f32, dx: f32) -> (u8, u8) {
+    if dx.abs() < APP_DRAG || screen <= 0.0 {
+        return (width, gap);
+    }
+    let span = screen * width as f32 / 100.0 + 2.0 * dx;
+    let width = (100.0 * span / screen).round().clamp(35.0, 100.0) as u8;
+    let beyond = ((span - screen).max(0.0) / 16.0).round() as u8;
+    let gap = if crowded { gap.saturating_sub(beyond).max(2) } else { gap };
+    (width, gap)
 }
 
 /// Pointer travel that turns a click into a drag.
@@ -274,6 +294,17 @@ impl App {
                         self.haul();
                     }
                     _ => {}
+                }
+            }
+            Grab::ResizeApps { win, x: start, width, gap, crowded } => {
+                if h != *win {
+                    return;
+                }
+                let (width, gap) = resize_apps(*width, *gap, *crowded, self.screens[n].ctx.w, x - start);
+                let g = &self.st.cfg.bar.geometry;
+                if (g.width, g.icon_gap) != (width, gap) {
+                    self.set(|c| (c.bar.geometry.width, c.bar.geometry.icon_gap) = (width, gap));
+                    self.st.editor.sliding = true;
                 }
             }
             Grab::Slide(s, r, thick) => {
@@ -670,7 +701,7 @@ impl App {
 
     fn press(&mut self, h: isize, button: Button, x: i32, y: i32) {
         let Some(n) = self.index(h) else { return };
-        if matches!(self.grab, Grab::Window | Grab::Island | Grab::Row(..) | Grab::StartPin { .. }) {
+        if matches!(self.grab, Grab::Window | Grab::Island | Grab::Row(..) | Grab::StartPin { .. } | Grab::ResizeApps { .. }) {
             // Any other button means "never mind".
             win::capture(None);
             return self.let_go();
@@ -721,6 +752,11 @@ impl App {
                 self.squeeze(n, slot, true);
                 self.feel(n, slot, place, Some((x, y)));
                 Grab::Volume { win: h, slot, place, x, y, start: self.st.sound.volume, muted: self.st.sound.muted, adjust_only: win::held(VK_CONTROL), moved: false }
+            }
+            (Act::ResizeApps, Button::Left) => {
+                let ctx = self.screens[n].ctx;
+                let g = &self.st.cfg.bar.geometry;
+                Grab::ResizeApps { win: h, x, width: g.width, gap: g.icon_gap, crowded: ctx.apps < self.st.tasks_on(ctx.monitor).len() }
             }
             (Act::Slide(s), Button::Left) => {
                 self.set_field(None);
@@ -784,7 +820,9 @@ impl App {
         let Some(n) = self.index(h) else { return };
         // A fast drag may arrive as a press and a release without a mouse move in between.
         let start_pin = matches!(&self.grab, Grab::StartPin { .. }) || matches!(&self.grab, Grab::Press { drag: Some(key), .. } if key.starts_with(crate::views::start::PIN_DRAG));
-        if matches!(self.grab, Grab::Window) || (button == Button::Left && (start_pin || self.pressed_tile() == Some(h) || self.pressed_media() == Some(h))) {
+        if matches!(self.grab, Grab::Window)
+            || (button == Button::Left && (start_pin || matches!(self.grab, Grab::ResizeApps { .. }) || self.pressed_tile() == Some(h) || self.pressed_media() == Some(h)))
+        {
             self.moved(h, x, y);
         }
         self.cancel(Tick::TileDrag);
@@ -847,6 +885,7 @@ impl App {
                 self.squeeze(n, slot, false);
                 self.feel(n, slot, place, None);
             }
+            Grab::ResizeApps { .. } => self.st.editor.sliding = false,
             Grab::Slide(s, ..) => self.slide_end(&s),
             Grab::Volume { win, slot, place, moved, .. } => {
                 self.squeeze(n, slot, false);
@@ -954,6 +993,7 @@ impl App {
                     self.feel(n, slot, place, None);
                 }
             }
+            Grab::ResizeApps { .. } => self.st.editor.sliding = false,
             Grab::Slide(s, ..) => self.slide_end(&s),
             Grab::Volume { win, slot, place, .. } => {
                 if let Some(n) = self.index(win) {
@@ -1877,9 +1917,6 @@ impl App {
     }
     fn switch_key(&mut self, k: VIRTUAL_KEY) {
         let filter = !self.st.draft(Field::Filter).is_empty();
-        if switcher_close_all_key(k, filter) {
-            return self.close_all_switcher();
-        }
         match k {
             VK_ESCAPE => return self.end_switch(),
             VK_LEFT => return self.choose(-1),
@@ -1903,9 +1940,8 @@ impl App {
             }
             VK_BACK => self.st.drafts.entry(Field::Filter).or_default().delete(Move::Left),
             _ => {
-                let c = unsafe { char::from_u32(MapVirtualKeyW(k.0 as u32, MAPVK_VK_TO_CHAR) & 0xffff) };
-                let Some(c) = c.filter(|c| c.is_alphanumeric() || *c == ' ') else { return };
-                self.st.drafts.entry(Field::Filter).or_default().insert(&c.to_lowercase().to_string());
+                let Some(text) = switcher_text(k) else { return };
+                self.st.drafts.entry(Field::Filter).or_default().insert(&text);
             }
         }
         self.filter_switcher();
@@ -2156,8 +2192,10 @@ fn switch_step(last: Option<Instant>, repeat: bool, mouse: bool, now: Instant) -
     !(repeat && (mouse || last.is_some_and(|t| now.saturating_duration_since(t) < SWITCH_HOLD)))
 }
 
-fn switcher_close_all_key(k: VIRTUAL_KEY, filtering: bool) -> bool {
-    k == VK_P && !filtering
+// Letters always filter, even the first P in Postman. Bulk close is a separate button.
+fn switcher_text(k: VIRTUAL_KEY) -> Option<String> {
+    let c = unsafe { char::from_u32(MapVirtualKeyW(k.0 as u32, MAPVK_VK_TO_CHAR) & 0xffff) }?;
+    (c.is_alphanumeric() || c == ' ').then(|| c.to_lowercase().to_string())
 }
 
 #[cfg(test)]
@@ -2233,11 +2271,19 @@ mod tests {
     }
 
     #[test]
-    fn switcher_p_closes_all_only_before_filtering_begins() {
-        assert!(switcher_close_all_key(VK_P, false));
-        assert!(!switcher_close_all_key(VK_P, true));
-        assert!(!switcher_close_all_key(VK_DELETE, false));
-        assert!(!switcher_close_all_key(VK_ESCAPE, false));
+    fn dragging_a_full_bar_makes_room_for_more_apps() {
+        assert_eq!(resize_apps(60, 14, true, 1200.0, 120.0), (80, 14));
+        assert_eq!(resize_apps(100, 14, true, 1200.0, 80.0), (100, 4));
+        assert_eq!(resize_apps(100, 14, false, 1200.0, 80.0), (100, 14));
+        assert_eq!(resize_apps(100, 14, true, 1200.0, 0.0), (100, 14));
+        assert_eq!(resize_apps(100, 14, true, 1200.0, -900.0), (35, 14));
+        assert_eq!(resize_apps(100, 14, true, 1200.0, 900.0), (100, 2));
+    }
+
+    #[test]
+    fn switcher_p_starts_a_filter() {
+        assert_eq!(switcher_text(VK_P).as_deref(), Some("p"));
+        assert_eq!(switcher_text(VK_DELETE), None);
     }
 
     #[test]

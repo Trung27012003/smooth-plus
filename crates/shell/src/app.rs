@@ -78,8 +78,6 @@ pub enum Tick {
     Github,
     Limits,
     Agents,
-    /// Is there a new version?
-    Update,
     /// What an update has left behind can go.
     Clean,
     Save,
@@ -107,8 +105,6 @@ struct TrayMenu {
 const GIVE_BACK: u32 = 3;
 /// How long a login code is offered.
 const CODE: Duration = Duration::from_secs(45);
-/// How often to look for a new version, in milliseconds.
-const LOOK: u64 = 6 * 60 * 60_000;
 /// Let a switch settle briefly before looking at what is in front, so fast Alt+Tab steps do not flicker.
 const FOREGROUND_LOOK: u64 = 60;
 
@@ -753,12 +749,6 @@ impl App {
             Tick::Agents => {
                 (self.agents_at, self.st.agents) = (None, None);
                 self.dirty |= topic::APPS | topic::PILL;
-            }
-            Tick::Update => {
-                if self.st.cfg.general.updates && !self.st.update.busy() {
-                    crate::update::look(&self.link);
-                    self.after(Tick::Update, LOOK);
-                }
             }
             Tick::Clean if self.st.update.busy() => {}
             Tick::Clean => crate::update::clean(),
@@ -1815,9 +1805,7 @@ impl App {
     /// Open a panel. `from`: what it belongs to; found out when not given.
     pub fn open(&mut self, what: What, monitor: Option<isize>, from: Option<Rect>) {
         if what != What::Start && self.panel() == Some(&What::Start) {
-            self.st.file_turn = jobs::cancel_files();
-            self.cancel(Tick::Files);
-            self.st.file_searching = false;
+            self.finish_search();
         }
         if !matches!(what, What::Settings(_)) && self.st.editor.previewing() {
             self.cancel_design();
@@ -1938,23 +1926,26 @@ impl App {
         }
         self.dirty |= topic::VIEW | topic::EDIT | topic::SEARCH;
     }
+    /// Start and the Dock share one query. Cancel the IME while its field still has focus.
+    fn finish_search(&mut self) {
+        if self.st.field == Some(Field::Search) {
+            self.set_field(None);
+        }
+        self.st.file_turn = jobs::cancel_files();
+        self.cancel(Tick::Files);
+        self.bar_search_open = false;
+        self.st.clear_search();
+        self.dirty |= topic::VIEW | topic::EDIT | topic::SEARCH;
+    }
     /// Leave the bar's search box; `back`: put the keyboard back where it was.
     pub fn end_bar_search(&mut self, back: bool) {
         if !self.st.bar_search {
             return;
         }
-        self.st.file_turn = jobs::cancel_files();
-        self.cancel(Tick::Files);
-        self.st.file_searching = false;
+        self.finish_search();
         let prev = self.before;
         self.before = 0;
-        self.st.bar_search = false;
-        self.st.drafts.remove(&Field::Search);
-        self.st.results.clear();
-        self.st.selected = 0;
         self.hide_search_panel();
-        self.set_field(None);
-        self.dirty |= topic::VIEW | topic::EDIT | topic::SEARCH;
         if back && prev != 0 && self.screens.iter().any(|s| s.input == wins::foreground()) && wins::exists(prev) {
             wins::activate(prev);
         }
@@ -2149,16 +2140,8 @@ impl App {
             self.close_menu();
             return;
         }
-        self.st.file_turn = jobs::cancel_files();
-        self.cancel(Tick::Files);
-        self.st.file_searching = false;
-        if self.st.bar_search {
-            self.st.bar_search = false;
-            self.bar_search_open = false;
-            self.st.drafts.remove(&Field::Search);
-            self.st.results.clear();
-            self.st.selected = 0;
-            self.dirty |= topic::EDIT | topic::SEARCH;
+        if self.st.bar_search || self.panel() == Some(&What::Start) {
+            self.finish_search();
         }
         self.st.arranging = None;
         self.clear_tray_menu();
@@ -2483,8 +2466,6 @@ impl App {
             crate::install::refresh();
             let _ = store::save(&crate::update::memory_file(), &self.memory);
         }
-        // Whoever has just updated may ask at once what is new. Otherwise there is no hurry, and maybe no network yet.
-        self.after(Tick::Update, if news == Some(News::Updated) { 1000 } else { 40_000 });
         // By then the old copy has seen that this one is well.
         self.after(Tick::Clean, 40_000);
         let own = own.to_string();
@@ -2503,7 +2484,8 @@ impl App {
         }
     }
     pub fn look_for_update(&mut self) {
-        if !self.st.update.busy() {
+        if !self.st.update.busy() && self.st.update.stage != Stage::Looking {
+            self.st.update.release = None;
             self.st.update.stage = Stage::Looking;
             self.dirty |= topic::UPDATE;
             crate::update::look(&self.link);
@@ -2511,31 +2493,26 @@ impl App {
     }
     fn newest(&mut self, a: Answer) {
         let u = &mut self.st.update;
-        if u.busy() {
+        if u.stage != Stage::Looking {
             return;
         }
-        let asked = u.stage == Stage::Looking;
         u.stage = Stage::Rest;
-        match a {
-            Answer::Newest(r) => (u.release, u.looked) = (Some(r), Some(util::local_now())),
-            Answer::Nothing => u.looked = Some(util::local_now()),
+        u.looked = Some(util::local_now());
+        u.release = match a {
+            Answer::Newest(r) => Some(r),
+            Answer::Nothing => None,
             Answer::Silence => {
-                if asked {
-                    u.stage = Stage::Failed(tr("The update server does not answer").into());
-                }
-                self.later(Tick::Update, 30 * 60_000);
+                u.stage = Stage::Failed(tr("The update server does not answer").into());
+                None
             }
-        }
+        };
         self.dirty |= topic::UPDATE;
-        // Told once for each version, and not while somebody wants quiet. A later look tells it then.
-        let Some(v) = self.st.update.newer().map(|r| r.version) else { return };
-        let looking = asked || matches!(self.panel(), Some(What::Update));
-        if (looking || !self.quiet() && !self.game) && self.memory.tell(v) {
-            let _ = store::save(&crate::update::memory_file(), &self.memory);
-            if looking {
-                return;
-            }
-            self.say_update(&tr("Smooth Plus {} is here").replace("{}", &v.to_string()), tr("Click to see what is new"));
+    }
+    pub fn install_update(&mut self) {
+        if let (Some(r), false) = (self.st.update.newer().cloned(), self.st.update.busy()) {
+            self.st.update.stage = Stage::Fetching(0.0);
+            self.dirty |= topic::UPDATE;
+            crate::update::fetch(&self.link, r, self.run.trial);
         }
     }
     /// A timer goes on in the next copy.
@@ -2660,9 +2637,6 @@ impl App {
         }
         if was.ai != now.ai {
             self.after(Tick::Limits, 0);
-        }
-        if now.general.updates && !was.general.updates {
-            self.look_for_update();
         }
         if was.feeds.github != now.feeds.github {
             self.st.github.clear();

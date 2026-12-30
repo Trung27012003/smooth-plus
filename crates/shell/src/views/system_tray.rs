@@ -254,7 +254,9 @@ fn clock(f: &mut Flow, st: &State, compact: bool) {
 pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
     let mark = f.mark();
     let cfg = &st.cfg.tray;
-    let compact = ctx.w < 900.0;
+    // The search box takes a full slot as soon as the Dock reaches 1024 DIP.
+    let search = if !f.vertical && st.cfg.bar.search_shown(ctx.w) { smooth_core::config::Bar::SEARCH_SLOT } else { 0.0 };
+    let compact = ctx.w - search < 900.0;
     let small = ctx.w < 660.0;
     let cell = if compact { 25.0 } else { 30.0 };
     let quick = || Act::Toggle(What::Quick(Quick::Main));

@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.72 - Desktop updates and taskbar fixes
+
+- Check Trung27012003/smooth-plus releases on demand and install with Update now.
+- Resize the app strip, count hidden apps, clear search on exit and let P filter windows in Alt+Tab.
+- Kiểm tra và cài bản mới từ GitHub bằng nút trong Cài đặt → Giới thiệu. Kéo rộng khu vực ứng dụng, xem số ứng dụng ẩn, tự xóa từ khóa và dùng phím P để tìm cửa sổ trong Alt+Tab.
+
 ## 1.0.71 - Smooth Plus by Zn1ght
 
 ### English

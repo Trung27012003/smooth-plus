@@ -806,11 +806,8 @@ fn rows(l: &mut List, p: Page) {
             l.note(tr("There is no account and no tracking. Notes, clipboard and screen time live in one folder on this PC and are never sent anywhere. Login codes are forgotten when Smooth Plus closes, unless you pin one."));
             l.toggle(tr("Remember what I copy"), tr("Passwords from password managers are always skipped"), cfg.feeds.clipboard, |c| c.feeds.clipboard ^= true);
             l.section(tr("What goes online"));
-            if cfg!(feature = "msi") {
-                l.note(tr("Optional online features include weather, calendars, GitHub activity, web searches and custom usage limits."));
-            } else {
-                l.note(tr("The update server is asked for new versions, unless you switch that off. The rest only if you switch it on: weather (Open-Meteo), calendars at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
-            }
+            l.note(tr("Optional online features include weather, calendars, GitHub activity, web searches and custom usage limits."));
+            l.note(tr("Smooth Plus checks for updates only when you ask."));
             l.button(tr("Your data"), "", tr("Open folder"), Act::Url(smooth_platform::util::data_dir().to_string_lossy().into_owned()));
         }
         Page::About => {
@@ -825,13 +822,12 @@ fn rows(l: &mut List, p: Page) {
                 (Stage::Failed(e), None) => l.button(&title, e, tr("Look again"), Act::LookForUpdate),
                 (Stage::Failed(e), Some(_)) => l.button(&title, e, tr("Try again"), Act::Update),
                 (_, Some(r)) => l.button(&title, &tr("Smooth Plus {} is here").replace("{}", &r.version.to_string()), tr("Update now"), Act::Update),
+                (Stage::Rest, None) if u.looked.is_some() && u.release.is_none() => l.button(&title, tr("No compatible release found"), tr("Look again"), Act::LookForUpdate),
                 (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::LookForUpdate),
-                (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::LookForUpdate),
+                (Stage::Rest, None) => l.button(&title, "", tr("Look for new versions"), Act::LookForUpdate),
             }
-            if !cfg!(feature = "msi") {
-                l.toggle(tr("Look for new versions"), tr("Asks the update server a few times a day; nothing is installed by itself"), cfg.general.updates, |c| c.general.updates ^= true);
-            }
-            l.button("GitHub Releases", tr("Download the latest installer directly if updating fails"), tr("Download"), Act::Url("https://github.com/Z-n1ght/smooth-plus/releases".into()));
+            let repo = smooth_core::release::REPO;
+            l.button("GitHub Releases", repo, tr("Download"), Act::Url(format!("https://github.com/{repo}/releases")));
             l.note(tr("Free software under the GPL 3.0 licence. An independent project, not connected with Microsoft."));
             l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
             l.button(tr("Uninstall"), tr("Remove Smooth Plus from this computer"), tr("Uninstall"), Act::UninstallSelf);

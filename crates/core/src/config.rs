@@ -241,8 +241,6 @@ pub struct General {
     pub clock: Clock,
     pub week_starts_monday: bool,
     pub welcomed: bool,
-    /// Ask GitHub for new versions.
-    pub updates: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -869,7 +867,6 @@ impl Default for General {
             clock: Clock::Auto,
             week_starts_monday: true,
             welcomed: false,
-            updates: true,
         }
     }
 }
@@ -1261,6 +1258,14 @@ mod tests {
         assert_eq!(cfg.bar.widgets.cpu, Gauge::Chart);
         assert_eq!(cfg.bar.widgets.average, 1);
         assert_eq!(cfg.look.surfaces.taskbar.opacity, Some(56));
+    }
+
+    #[test]
+    fn legacy_update_flags_are_ignored() {
+        let cfg = Config::parse("[general]\nupdates = true\nauto_install = true\nwelcomed = true");
+        assert!(cfg.general.welcomed);
+        let saved = toml::to_string_pretty(&cfg).unwrap();
+        assert!(!saved.contains("auto_install") && !saved.contains("updates ="));
     }
 
     #[test]

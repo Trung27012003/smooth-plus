@@ -122,7 +122,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let gap = st.gap(ctx.monitor);
     let home = bar.home_height();
     let limit = (ctx.w * g.width as f32 / 100.0).max(540.0).min(ctx.w);
-    let margin = MARGIN + (ctx.w - limit) / 2.0;
+
     let priority = |i: &Island| g.priority.get(i).copied().unwrap_or_default();
     let pivot = if st.home_in_row() { Island::Pill } else { Island::Apps };
     let mid = order.iter().position(|i| *i == pivot).unwrap_or(0);
@@ -141,14 +141,26 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     }
     // The apps take what the others leave.
     let n = st.tasks_on(ctx.monitor).len();
+    let strip = bar::AppStrip::new(bar, ctx.w);
     let search = if bar.search_shown(ctx.w) { smooth_core::config::Bar::SEARCH_SLOT } else { 0.0 };
     let media = if docked_media { bar::media_content_width(st, sh, *ctx) + 8.0 } else { 0.0 };
+    // A dragged width is a preference. Never clip Start, overflow or the tray to enforce it.
+    let system: f32 = items.iter().filter(|i| i.kind.system()).map(|i| i.w + gap).sum();
+    let home_space = if st.home_in_row() { home + gap } else { 0.0 };
+    // Reserve one running task as well as the overflow button when the screen allows it.
+    let slots = if n > 1 || (n == 1 && ctx.extra != 0) { 2.0 } else { 1.0 };
+    let essential = 2.0 * MARGIN + system + strip.fixed() + search + media + strip.slot * slots;
+    let margin = MARGIN + (ctx.w - limit.max(essential + home_space)).max(0.0) / 2.0;
+    if let Some(pill) = items.iter_mut().find(|i| i.kind == Island::Pill) {
+        let available = ctx.w - 2.0 * (margin - MARGIN) - essential - gap;
+        pill.w = pill.w.min(available.max(home));
+    }
     ctx.wrapped = 0;
     let mut second = Vec::new();
     if g.wrap_widgets && g.shape == smooth_core::config::BarShape::Islands {
         let available = ctx.w - 2.0 * margin;
         let slots = n + usize::from(ctx.extra != 0);
-        let required = items.iter().map(|i| i.w + gap).sum::<f32>() - gap + bar.app_pad() + search + media + slots as f32 * bar.app_slot();
+        let required = items.iter().map(|i| i.w + gap).sum::<f32>() - gap + strip.fixed() + search + media + slots as f32 * strip.slot;
         if required > available && ctx.h > 3.0 * home + gap + st.margin(ctx.monitor) {
             let mut remaining = available;
             items.retain(|item| {
@@ -164,9 +176,9 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     }
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + gap).sum();
-        let (least, room) = (bar.app_pad() + search + media, ctx.w - margin * 2.0 - others);
-        ctx.apps = if ctx.extra == 0 { fit_apps(n, bar.app_slot(), least, room) } else { n.min(((room - least) / bar.app_slot()).floor().max(1.0) as usize - 1) };
-        if ctx.apps >= n.min(4) && room >= least + if n > 0 || ctx.extra != 0 { bar.app_slot() } else { 0.0 } {
+        let (least, room) = (strip.fixed() + search + media, ctx.w - margin * 2.0 - others);
+        ctx.apps = if ctx.extra == 0 { fit_apps(n, strip.slot, least, room) } else { n.min(((room - least) / strip.slot).floor().max(1.0) as usize - 1) };
+        if ctx.apps >= n.min(4) && room >= least + if n > 0 || ctx.extra != 0 { strip.slot } else { 0.0 } {
             break;
         }
         // Too tight: apps matter more than the widgets, and those furthest from the pill go first.
@@ -639,6 +651,34 @@ mod tests {
         }
     }
     #[test]
+    fn widening_the_bar_moves_running_tasks_out_of_overflow_without_losing_windows() {
+        let fonts = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        st.cfg.bar.order = vec![Island::Pill, Island::Apps, Island::Status];
+        st.tasks = (1..=64).map(|i| smooth_core::tasks::Task { id: format!("app-{i}"), windows: vec![i], pinned: false }).collect();
+        let mut previous = 0;
+        for (width, gap) in [(35, 14), (60, 14), (100, 14), (100, 4)] {
+            st.cfg.bar.geometry.width = width;
+            st.cfg.bar.geometry.icon_gap = gap;
+            let row = islands(&st, &fonts, &mut ctx, None);
+            assert!(row.windows(2).all(|p| p[0].1.right() <= p[1].1.x));
+            assert!(row.first().unwrap().1.x >= MARGIN && row.last().unwrap().1.right() <= ctx.w - MARGIN);
+            assert!(ctx.apps > previous && ctx.apps < st.tasks.len());
+            previous = ctx.apps;
+            let more = crate::views::widgets::more(&st, ctx);
+            let hidden: Vec<_> = more
+                .iter()
+                .filter_map(|(_, act)| match act {
+                    crate::state::Act::App(id) => Some(id),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(hidden, st.tasks[ctx.apps..].iter().map(|t| &t.id).collect::<Vec<_>>());
+            assert!(st.tasks.iter().enumerate().all(|(i, t)| t.windows == [i as isize + 1]));
+        }
+    }
+
+    #[test]
     fn narrow_bar_keeps_the_tray_clear_of_apps_and_notifications() {
         let sh = shared();
         let (mut ctx, mut st) = screen(1920.0, 1080.0);
@@ -666,7 +706,7 @@ mod tests {
         });
         for edge in [Edge::Top, Edge::Bottom] {
             st.cfg.bar.edge = edge;
-            for (width, gap) in [1920.0, 1366.0, 1280.0, 960.0, 900.0, 854.0, 800.0, 768.0, 640.0, 540.0].into_iter().flat_map(|w| [(w, 8), (w, 20)]) {
+            for (width, gap) in [1920.0, 1366.0, 1280.0, 1100.0, 1024.0, 1023.0, 960.0, 900.0, 854.0, 800.0, 768.0, 660.0, 640.0, 540.0].into_iter().flat_map(|w| [(w, 8), (w, 20)]) {
                 st.cfg.bar.spacing = gap;
                 ctx.w = width;
                 let row = islands(&st, &sh, &mut ctx, None);

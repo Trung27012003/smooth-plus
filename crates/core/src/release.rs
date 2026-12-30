@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::fmt;
 
 /// Where releases come from when no server of one's own is set.
-pub const REPO: &str = "Z-n1ght/smooth-plus";
+pub const REPO: &str = "Trung27012003/smooth-plus";
 /// A server of your own answering with the manifest `{"version":"1.0.1","url":"https://.../smooth.exe","sha256":"<64 hex>","size":123456,"notes":"...","page":"https://..."}`
 /// (both this address and `url` must be https). Empty: GitHub releases of `REPO` are used. `SMOOTH_UPDATE_URL` overrides it.
 pub const MANIFEST_URL: &str = "";
@@ -161,8 +161,6 @@ fn plain(s: &str) -> String {
 pub struct Memory {
     /// The version that ran last.
     pub ran: String,
-    /// The newest one the user was told about.
-    pub told: String,
     /// One that did not start and was taken back.
     pub failed: String,
 }
@@ -179,14 +177,6 @@ impl Memory {
             f if !f.is_empty() => Some(News::Failed(f)),
             _ => was.filter(|w| *w < own).map(|_| News::Updated),
         }
-    }
-    /// Whether this version is still news. It is only once.
-    pub fn tell(&mut self, v: Version) -> bool {
-        let new = Version::parse(&self.told).is_none_or(|t| t < v);
-        if new {
-            self.told = v.to_string();
-        }
-        new
     }
 }
 
@@ -210,16 +200,16 @@ mod tests {
 
     fn answer(change: impl Fn(&mut Value)) -> Option<Release> {
         let mut v = serde_json::json!({
-            "tag_name": "v0.3.0", "draft": false, "prerelease": false, "html_url": "https://github.com/Z-n1ght/smooth-plus/releases/tag/v0.3.0",
+            "tag_name": "v0.3.0", "draft": false, "prerelease": false, "html_url": "https://github.com/Trung27012003/smooth-plus/releases/tag/v0.3.0",
             "body": "## New\r\n\r\n- **Updates** from the [program](https://x.y/z) itself,\r\n  with `notes`\r\n* Second\r\n\r\nThanks!\r\n",
             "assets": [{
                 "name": "smooth.exe", "size": 3000000, "digest": "sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD",
-                "url": "https://api.github.com/repos/Z-n1ght/smooth-plus/releases/assets/1",
-                "browser_download_url": "https://github.com/Z-n1ght/smooth-plus/releases/download/v0.3.0/smooth.exe",
+                "url": "https://api.github.com/repos/Trung27012003/smooth-plus/releases/assets/1",
+                "browser_download_url": "https://github.com/Trung27012003/smooth-plus/releases/download/v0.3.0/smooth.exe",
             }, {
                 "name": "Smooth-Plus-0.3.0-x64.msi", "size": 3500000, "digest": "sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD",
-                "url": "https://api.github.com/repos/Z-n1ght/smooth-plus/releases/assets/2",
-                "browser_download_url": "https://github.com/Z-n1ght/smooth-plus/releases/download/v0.3.0/Smooth-Plus-0.3.0-x64.msi",
+                "url": "https://api.github.com/repos/Trung27012003/smooth-plus/releases/assets/2",
+                "browser_download_url": "https://github.com/Trung27012003/smooth-plus/releases/download/v0.3.0/Smooth-Plus-0.3.0-x64.msi",
             }],
         });
         change(&mut v);
@@ -260,9 +250,9 @@ mod tests {
         assert_eq!(read(r#"{"message": "Not Found"}"#), None);
     }
     #[test]
-    fn told_once() {
-        let mut m = Memory::default();
-        assert!(m.tell(Version(0, 3, 0)) && !m.tell(Version(0, 3, 0)) && !m.tell(Version(0, 2, 9)) && m.tell(Version(0, 3, 1)));
+    fn reject_drafts_and_assets_from_other_repositories() {
+        assert!(answer(|v| v["draft"] = true.into()).is_none());
+        assert!(answer(|v| v["assets"][0]["url"] = "https://api.github.com/repos/Z-n1ght/smooth-plus/releases/assets/1".into()).is_none());
     }
     #[test]
     fn after_an_update() {
