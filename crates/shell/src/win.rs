@@ -3,6 +3,7 @@
 use smooth_platform::util::{hwnd, id};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
+use std::sync::{Mutex, Once};
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -88,6 +89,48 @@ thread_local! {
 pub const WAKE: u32 = WM_APP + 1;
 /// Callback of the reserved strips.
 pub const STRIP: u32 = WM_APP + 2;
+
+static WHEEL_WINDOWS: Mutex<Vec<isize>> = Mutex::new(Vec::new());
+static WHEEL_HOOK: Once = Once::new();
+
+/// Route wheels over our input regions even when Windows disables inactive-window
+/// scrolling. A dedicated thread keeps the hook independent of painting and layout.
+fn start_wheel_hook() {
+    WHEEL_HOOK.call_once(|| {
+        smooth_platform::util::thread("dock wheel", || unsafe {
+            let hook = match SetWindowsHookExW(WH_MOUSE_LL, Some(wheel_hook), None, 0) {
+                Ok(hook) => hook,
+                Err(error) => {
+                    eprintln!("dock wheel hook: {error}");
+                    return;
+                }
+            };
+            let mut msg = MSG::default();
+            while GetMessageW(&mut msg, None, 0, 0).as_bool() {}
+            let _ = UnhookWindowsHookEx(hook);
+        });
+    });
+}
+
+unsafe extern "system" fn wheel_hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+    unsafe {
+        if code == HC_ACTION as i32 && w.0 as u32 == WM_MOUSEWHEEL {
+            let event = &*(l.0 as *const MSLLHOOKSTRUCT);
+            // WindowFromPoint respects our shaped input regions and other windows
+            // above the Dock; never take wheels intended for another application.
+            let target = WindowFromPoint(event.pt);
+            let ours = WHEEL_WINDOWS.lock().is_ok_and(|windows| windows.contains(&id(target)));
+            if ours {
+                let point = ((event.pt.y as u32 & 0xffff) << 16) | (event.pt.x as u32 & 0xffff);
+                if PostMessageW(Some(target), WM_MOUSEWHEEL, WPARAM(event.mouseData as usize & 0xffff0000), LPARAM(point as isize)).is_ok() {
+                    // Consume the original so normal Windows routing cannot double it.
+                    return LRESULT(1);
+                }
+            }
+        }
+        CallNextHookEx(None, code, w, l)
+    }
+}
 
 pub fn push(e: Ev) {
     QUEUE.with_borrow_mut(|q| {
@@ -330,6 +373,10 @@ pub fn pair(x: i32, y: i32, w: i32, h: i32) -> Result<(isize, isize)> {
             // Neither shows up in Win+Tab, and "show desktop" leaves them alone.
             let _ = DwmSetWindowAttribute(h, DWMWA_EXCLUDED_FROM_PEEK, &on as *const _ as _, 4);
         }
+        if let Ok(mut windows) = WHEEL_WINDOWS.lock() {
+            windows.push(id(input));
+        }
+        start_wheel_hook();
         Ok((id(show), id(input)))
     }
 }
@@ -356,6 +403,9 @@ pub fn raise(h: isize) {
     }
 }
 pub fn destroy(h: isize) {
+    if let Ok(mut windows) = WHEEL_WINDOWS.lock() {
+        windows.retain(|&window| window != h);
+    }
     unsafe {
         let _ = DestroyWindow(hwnd(h));
     }

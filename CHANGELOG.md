@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.62 - Smooth Plus by Zn1ght
+
+### English
+
+- Adjust volume by scrolling over the speaker button in hidden icons as well as on the Dock, with a tooltip explaining the wheel shortcut.
+- Receive wheel input over the Dock by default, even when Windows inactive-window scrolling is disabled; consume each wheel event only once.
+
+### Vietnamese
+
+- Cuộn lên/xuống trên nút loa để tăng/giảm âm lượng cả trong bảng biểu tượng ẩn lẫn trên Dock, kèm hướng dẫn khi rê chuột.
+- Nhận cuộn chuột trên Dock mặc định, kể cả khi Windows tắt cuộn cửa sổ nền; mỗi sự kiện chỉ được xử lý một lần.
+
 ## 1.0.61 - Smooth Plus by Zn1ght
 
 ### English

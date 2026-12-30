@@ -1213,17 +1213,16 @@ impl App {
                 }
             }
         }
-        let bar = matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Pill | Island::Status)));
-        if bar {
-            // Fine wheels send many small steps.
-            self.turned += delta * self.st.cfg.tray.volume_step as i32;
-            let steps = self.turned / 120;
+        let surface = self.screens[n].surface(slot).map(|s| &s.what);
+        let alt = place.and_then(|p| self.screens[n].spot(slot, p)).map(|(s, _)| &s.alt);
+        if wheel_adjusts_volume(surface, alt) {
+            let steps = volume_wheel_steps(&mut self.turned, delta, self.st.cfg.tray.volume_step);
             if steps != 0 {
-                self.turned -= steps * 120;
                 self.volume(steps);
             }
             return;
         }
+        self.turned = 0;
         let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| {
             let what = s.what.clone();
             s.page.scroll(cx, &what, -delta as f32 / 120.0 * NOTCH)
@@ -2017,6 +2016,19 @@ impl App {
     }
 }
 
+/// Keep the bar shortcut, and also recognize the volume button in hidden icons.
+fn wheel_adjusts_volume(surface: Option<&What>, alt: Option<&Act>) -> bool {
+    matches!(surface, Some(What::Island(Island::Pill | Island::Status))) || matches!(alt, Some(Act::Open(What::Menu(Menu::Volume))))
+}
+
+fn volume_wheel_steps(turned: &mut i32, delta: i32, step: u8) -> i32 {
+    // Fine wheels send many small steps; retain fractions of a percentage point.
+    *turned += delta * i32::from(step);
+    let steps = *turned / 120;
+    *turned -= steps * 120;
+    steps
+}
+
 fn volume_moves_icon(dx: f32, dy: f32, edge: smooth_core::config::Edge, over_target: bool, adjust_only: bool) -> bool {
     if adjust_only || dx.hypot(dy) <= APP_DRAG {
         return false;
@@ -2069,6 +2081,35 @@ fn switch_step(last: Option<Instant>, repeat: bool, mouse: bool, now: Instant) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wheel_finds_volume_in_hidden_icons_without_changing_other_buttons() {
+        let volume = Act::Open(What::Menu(Menu::Volume));
+        let network = Act::Open(What::Menu(Menu::Network));
+        assert!(wheel_adjusts_volume(Some(&What::Overflow), Some(&volume)));
+        assert!(!wheel_adjusts_volume(Some(&What::Overflow), Some(&network)));
+        assert!(!wheel_adjusts_volume(Some(&What::Overflow), None));
+        assert!(!wheel_adjusts_volume(None, None));
+        assert!(wheel_adjusts_volume(Some(&What::Island(Island::Status)), None));
+        assert!(wheel_adjusts_volume(Some(&What::Island(Island::Pill)), None));
+        assert!(!wheel_adjusts_volume(Some(&What::Island(Island::Apps)), None));
+    }
+
+    #[test]
+    fn volume_wheel_handles_both_directions_and_fine_steps() {
+        let mut turned = 0;
+        assert_eq!(volume_wheel_steps(&mut turned, 120, 2), 2);
+        assert_eq!(volume_wheel_steps(&mut turned, -120, 2), -2);
+        assert_eq!(volume_wheel_steps(&mut turned, 15, 2), 0);
+        assert_eq!(volume_wheel_steps(&mut turned, 15, 2), 0);
+        assert_eq!(volume_wheel_steps(&mut turned, 15, 2), 0);
+        assert_eq!(volume_wheel_steps(&mut turned, 15, 2), 1);
+        assert_eq!(turned, 0);
+        assert_eq!(volume_wheel_steps(&mut turned, -30, 2), 0);
+        assert_eq!(volume_wheel_steps(&mut turned, -30, 2), -1);
+        assert_eq!(volume_wheel_steps(&mut turned, 120, 10), 10);
+        assert_eq!(turned, 0);
+    }
 
     #[test]
     fn win_b_skips_controls_and_hidden_icons() {

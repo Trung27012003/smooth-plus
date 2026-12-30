@@ -113,6 +113,7 @@ Power = Zasilanie
 Brightness = Jasność
 Volume = Głośność
 Drag to move; Ctrl + drag adjusts volume = Przeciągnij, aby przenieść; Ctrl i przeciągnięcie zmienia głośność
+Scroll up or down to adjust volume = Przewiń w górę lub w dół, aby zmienić głośność
 Volume mixer = Mikser głośności
 Quiet = Cisza
 Dark = Ciemny

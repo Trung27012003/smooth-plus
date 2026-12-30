@@ -113,6 +113,7 @@ Power = Nguồn
 Brightness = Độ sáng
 Volume = Âm lượng
 Drag to move; Ctrl + drag adjusts volume = Kéo để di chuyển; giữ Ctrl và kéo để chỉnh âm lượng
+Scroll up or down to adjust volume = Cuộn lên hoặc xuống để chỉnh âm lượng
 Volume mixer = Volume mixer
 Quiet = Im lặng
 Dark = Tối

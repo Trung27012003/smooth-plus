@@ -127,6 +127,9 @@ fn button<'a>(ui: &'a mut Ui, r: Rect, name: &str, detail: &str, act: Act, menu:
     s.alt = Act::Open(What::Menu(menu));
     s.detail = detail.into();
     s.tip = Some(if detail.is_empty() { name.to_owned() } else { format!("{name} · {detail}") });
+    if matches!(s.alt, Act::Open(What::Menu(Menu::Volume))) {
+        s.tip = Some(format!("{detail}\n{}\n{}", tr("Scroll up or down to adjust volume"), tr("Drag to move; Ctrl + drag adjusts volume")));
+    }
     (s, r)
 }
 
@@ -343,7 +346,6 @@ pub(super) fn bar(f: &mut Flow, st: &State, ctx: Ctx) {
                 let detail = device.map_or_else(|| level.clone(), |d| format!("{} · {level}", d.name));
                 let (s, r) = button(ui, r, tr("Volume"), &detail, quick(), Menu::Volume);
                 s.drag = Some(status_drag(StatusItem::Volume));
-                s.tip = Some(format!("{detail}\n{}", tr("Drag to move; Ctrl + drag adjusts volume")));
                 glyph(ui, r, volume_glyph(st), 16.0, if st.sound.muted { ui.c.dim } else { ui.c.text });
             });
         }
