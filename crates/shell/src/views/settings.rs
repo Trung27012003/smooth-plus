@@ -794,12 +794,9 @@ fn rows(l: &mut List, p: Page) {
                 (Stage::Fetching(_) | Stage::Ready, _) => drop(l.row(&title, tr("Fetching the new version"), 0.0)),
                 (_, Some(r)) => l.button(&title, &tr("Smooth Plus {} is here").replace("{}", &r.version.to_string()), tr("Update now"), Act::Open(What::Update)),
                 (Stage::Looking, _) => drop(l.row(&title, tr("Looking for a new version…"), 0.0)),
-                (Stage::Failed(e), _) => l.button(&title, e, tr("Look again"), Act::LookForUpdate),
-                (Stage::Rest, None) if cfg!(feature = "msi") => {
-                    l.button(&title, tr("Managed by Windows Installer"), tr("Open Installed apps"), Act::Url("ms-settings:appsfeatures".into()));
-                }
-                (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::LookForUpdate),
-                (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::LookForUpdate),
+                (Stage::Failed(e), _) => l.button(&title, e, tr("Look again"), Act::Open(What::Update)),
+                (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::Open(What::Update)),
+                (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::Open(What::Update)),
             }
             if !cfg!(feature = "msi") {
                 l.toggle(tr("Look for new versions"), tr("Asks the update server a few times a day; nothing is installed by itself"), cfg.general.updates, |c| c.general.updates ^= true);

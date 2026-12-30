@@ -420,13 +420,27 @@ pub fn fullscreen(h: isize) -> Option<isize> {
         is_fullscreen_window(&class(w), style, IsZoomed(w).as_bool(), r, i.rcMonitor).then_some(m.0 as isize)
     }
 }
+/// A window that fills the monitor without being merely maximised with its normal frame. A
+/// maximised window hangs over every monitor edge by its invisible resize border, so its rectangle
+/// covers the screen even though the user sees an ordinary framed app.
+fn is_covering_window(class: &str, style: WINDOW_STYLE, zoomed: bool, r: RECT, q: RECT) -> bool {
+    if shell_window(class) {
+        return false;
+    }
+    let resizable = style.contains(WS_THICKFRAME);
+    let maximised = zoomed || style.contains(WS_MAXIMIZE);
+    if maximised && (resizable || style.contains(WS_CAPTION)) {
+        return false;
+    }
+    r.left <= q.left && r.top <= q.top && r.right >= q.right && r.bottom >= q.bottom
+}
 /// The monitor a window covers completely, whatever its frame looks like. A video player that is full
 /// screen in the user's eyes may keep a resizable style or a class that `fullscreen` lets by; while
 /// something is playing, that still counts as covering the screen.
 pub fn covers(h: isize) -> Option<isize> {
     unsafe {
         let w = hwnd(h);
-        if h == 0 || !IsWindowVisible(w).as_bool() || IsIconic(w).as_bool() || cloaked(w) || shell_window(&class(w)) {
+        if h == 0 || !IsWindowVisible(w).as_bool() || IsIconic(w).as_bool() || cloaked(w) {
             return None;
         }
         let mut pid = 0;
@@ -445,8 +459,8 @@ pub fn covers(h: isize) -> Option<isize> {
         if !GetMonitorInfoW(m, &mut i).as_bool() {
             return None;
         }
-        let q = i.rcMonitor;
-        (r.left <= q.left && r.top <= q.top && r.right >= q.right && r.bottom >= q.bottom).then_some(m.0 as isize)
+        let style = WINDOW_STYLE(GetWindowLongW(w, GWL_STYLE) as u32);
+        is_covering_window(&class(w), style, IsZoomed(w).as_bool(), r, i.rcMonitor).then_some(m.0 as isize)
     }
 }
 /// Does what is visible of a window reach into this part of a monitor (`left, top, right, bottom`)?
@@ -715,6 +729,17 @@ mod tests {
         assert!(!is_fullscreen_window("Windows.UI.Core.CoreWindow", WS_POPUP, false, screen, screen));
         assert!(shell_window("Progman") && shell_window("WorkerW") && shell_window("Shell_TrayWnd"));
         assert!(!shell_window("UnityWndClass") && !shell_window("Chrome_WidgetWin_1"));
+    }
+    #[test]
+    fn a_maximised_window_does_not_count_as_covering_the_screen() {
+        let screen = RECT { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let over = RECT { left: -8, top: -8, right: 1928, bottom: 1088 };
+        assert!(!is_covering_window("RuneWindow", WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZE, true, over, screen));
+        assert!(!is_covering_window("Chrome_WidgetWin_1", WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZE, true, over, screen));
+        assert!(is_covering_window("Chrome_WidgetWin_1", WS_POPUP, false, screen, screen));
+        assert!(is_covering_window("Chrome_WidgetWin_1", WS_POPUP | WS_MAXIMIZE, true, screen, screen), "borderless full screen");
+        assert!(is_covering_window("VideoPlayer", WS_THICKFRAME, false, screen, screen), "a full-screen player that keeps a resizable frame");
+        assert!(!is_covering_window("Progman", WS_POPUP, false, screen, screen));
     }
     #[test]
     fn click_through_and_overlay_styles() {

@@ -1887,6 +1887,14 @@ impl App {
             self.prepare(&what);
         }
         self.dirty |= topic::VIEW;
+        if !matches!(what, What::Settings(_)) {
+            if let Some(screen) = self.screens.iter_mut().find(|s| s.m.id == monitor) {
+                // Hide the independent Settings window before focusing the overlay panel;
+                // otherwise hiding the active window hands focus back to the previous app
+                // and immediately dismisses the new overlay panel.
+                screen.settings.hide();
+            }
+        }
         if what != What::Switcher && !self.run.hands_off {
             if let Some(h) = self.screen(monitor).map(|s| if matches!(what, What::Settings(_)) && s.settings.visible { s.settings.hwnd } else { s.input }) {
                 let front = wins::foreground();

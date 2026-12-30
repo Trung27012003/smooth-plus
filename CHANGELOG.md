@@ -1,5 +1,25 @@
 # Changes
 
+## 1.0.69 - Smooth Plus by Zn1ght
+
+### English
+
+- Fix the Dock hiding in "Always show" mode when an ordinary app window is maximised: only real full-screen or borderless full-screen windows hide it now.
+
+### Vietnamese
+
+- Sửa lỗi thanh Dock tự ẩn ở chế độ "Luôn hiện" khi cửa sổ ứng dụng thường được phóng to: giờ chỉ cửa sổ toàn màn hình thật hoặc toàn màn hình không viền mới ẩn Dock.
+
+## 1.0.68 - Smooth Plus by Zn1ght
+
+### English
+
+- Make the version row in About use the same update panel as the Quick settings update icon in every state: checking again, retrying, viewing the latest version or updating now. Show the latest/check state for MSI builds too instead of switching to Installed apps.
+
+### Vietnamese
+
+- Cho hàng phiên bản trong Giới thiệu dùng chung bảng cập nhật với icon cập nhật ở Quick settings ở mọi trạng thái: kiểm tra lại, thử lại, xem bản mới nhất hoặc cập nhật ngay. Bản MSI cũng hiện trạng thái bản mới nhất/kiểm tra lại thay vì chuyển sang danh sách app đã cài.
+
 ## 1.0.67 - Smooth Plus by Zn1ght
 
 ### English
