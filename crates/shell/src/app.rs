@@ -188,6 +188,10 @@ pub struct App {
     pub last: (i32, i32),
     /// Cursor position when the switcher opened; hover selection waits until it moves.
     pub switch_cursor: Option<(i32, i32)>,
+    /// The pointer picked a tile in the open switcher, so held Alt+Tab stops moving the choice.
+    pub switch_mouse: bool,
+    /// When the last Alt+Tab step was taken, to pace held-key repeats.
+    pub switch_step: Option<Instant>,
     /// Parts of a wheel step not used yet.
     pub turned: i32,
     pub grab: crate::input::Grab,
@@ -316,6 +320,8 @@ impl App {
             pointer: None,
             last: (0, 0),
             switch_cursor: None,
+            switch_mouse: false,
+            switch_step: None,
             turned: 0,
             grab: crate::input::Grab::None,
             focus_tray: false,
@@ -1415,7 +1421,7 @@ impl App {
         let _ = self.to.light.send(power::Cmd::Refresh);
     }
     pub fn start_over(&mut self) {
-        (self.shown, self.hover, self.pointer, self.focus, self.switch_cursor) = (Shown::default(), None, None, None, None);
+        (self.shown, self.hover, self.pointer, self.focus, self.switch_cursor, self.switch_mouse, self.switch_step) = (Shown::default(), None, None, None, None, false, None);
         self.grab = crate::input::Grab::None;
         self.st.editor.sliding = false;
         self.st.arranging = None;
@@ -1898,6 +1904,7 @@ impl App {
         }
         if fresh {
             self.switch_cursor = matches!(what, What::Switcher).then(|| self.pointer());
+            self.switch_mouse = false;
         }
         if fresh || was {
             self.prepare(&what);
@@ -2186,6 +2193,8 @@ impl App {
         self.focus = None;
         self.soft = false;
         self.switch_cursor = None;
+        self.switch_mouse = false;
+        self.switch_step = None;
         self.dirty |= topic::VIEW;
         self.later(Tick::Trim, 5000);
         let mine = wins::foreground();

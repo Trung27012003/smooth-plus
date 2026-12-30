@@ -24,8 +24,8 @@ pub enum Key {
     Clips,
     /// Ctrl+Win+V: the volume of each app, and where the sound goes.
     Sound,
-    /// Alt+Tab pressed; true goes backwards.
-    Switch(bool),
+    /// Alt+Tab pressed; true goes backwards, and the second value marks keyboard auto-repeat.
+    Switch(bool, bool),
     /// Alt released: go to the chosen window.
     SwitchDone,
     /// A key pressed while the switcher is open.
@@ -190,7 +190,7 @@ impl Machine {
         }
         if v == VK_TAB && self.alt && !self.win && on.alt_tab {
             self.alt_kept = true;
-            return Verdict { swallow: true, mask: false, key: down.then_some(Key::Switch(self.shift)) };
+            return Verdict { swallow: true, mask: false, key: down.then_some(Key::Switch(self.shift, was)) };
         }
         // Ctrl+Esc is the standard Windows fallback for Start; Ctrl+Shift+Esc stays Task Manager.
         if on.win && v == VK_ESCAPE && !self.win && !self.alt && !self.shift && (self.down[VK_LCONTROL.0 as usize] || self.down[VK_RCONTROL.0 as usize]) {
@@ -340,7 +340,7 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
                     let v = m.step(k.vkCode as u16, down, &on);
                     if let (Some(key), Some(p)) = (v.key, post.as_ref()) {
                         // Before the shell gets to it, so the next key already goes to the switcher.
-                        if matches!(key, Key::Switch(_)) {
+                        if matches!(key, Key::Switch(..)) {
                             SWITCHING.store(true, Relaxed);
                         }
                         p(key);
@@ -466,7 +466,15 @@ mod tests {
     fn alt_tab() {
         let mut m = Machine::default();
         let v = run(&mut m, &ALL, &[(ALT, true), (TAB, true)]);
-        assert_eq!(v[1].key, Some(Key::Switch(false)));
+        assert_eq!(v[1].key, Some(Key::Switch(false, false)));
+        let on = On { switching: true, ..ALL };
+        // Holding Tab reports auto-repeat, so the shell can pace it instead of cycling at full key rate.
+        let v = run(&mut m, &on, &[(TAB, true), (TAB, false), (0x31, true), (ALT, false)]);
+        assert_eq!(v[0].key, Some(Key::Switch(false, true)));
+        assert_eq!(v[2].key, Some(Key::SwitchKey(0x31)));
+        assert_eq!(v[3], Verdict { swallow: false, mask: true, key: Some(Key::SwitchDone) });
+        let mut m = Machine::default();
+        let _ = run(&mut m, &ALL, &[(ALT, true), (TAB, true)]);
         let on = On { switching: true, ..ALL };
         let v = run(&mut m, &on, &[(TAB, false), (0x31, true), (ALT, false)]);
         assert_eq!(v[1], Verdict { swallow: true, mask: false, key: Some(Key::SwitchKey(0x31)) });

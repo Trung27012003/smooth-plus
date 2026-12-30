@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.56 - Smooth Plus by Zn1ght
+
+### English
+
+- Pace held Alt+Tab so the window switcher no longer flickers through choices at the keyboard repeat rate, and let the pointer choose a window without held repeat pulling the selection away.
+
+### Vietnamese
+
+- Giữ Alt+Tab không còn nhảy liên tục theo tốc độ lặp phím nữa, và khi rê chuột chọn cửa sổ thì phím lặp không kéo lựa chọn đi chỗ khác.
+
 ## 1.0.55 - Smooth Plus by Zn1ght
 
 ### English

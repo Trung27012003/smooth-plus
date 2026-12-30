@@ -86,6 +86,8 @@ const TAKE_DRAG: f32 = 6.0;
 const WINDOW_DRAG: f32 = 14.0;
 /// How far one notch of the wheel scrolls.
 const NOTCH: f32 = 92.0;
+/// Shortest time between steps while Alt+Tab is held down, instead of following the full key repeat rate.
+const SWITCH_HOLD: Duration = Duration::from_millis(140);
 
 impl App {
     fn index(&self, win: isize) -> Option<usize> {
@@ -540,9 +542,12 @@ impl App {
         // Pointing chooses in the switcher only after the cursor has moved.
         if let (Some(What::Switcher), Some(Act::Window(w))) = (self.panel(), spot.as_ref().map(|s| &s.act)) {
             if self.switch_cursor.is_none() {
-                if let Some(i) = self.st.switch.iter().position(|x| x == w).filter(|i| *i != self.st.selected) {
-                    self.st.selected = i;
-                    self.dirty |= topic::VIEW;
+                if let Some(i) = self.st.switch.iter().position(|x| x == w) {
+                    self.switch_mouse = true;
+                    if i != self.st.selected {
+                        self.st.selected = i;
+                        self.dirty |= topic::VIEW;
+                    }
                 }
             }
         }
@@ -1762,17 +1767,26 @@ impl App {
                 self.st.sound.muted ^= true;
                 self.volume_shown();
             }
-            Key::Switch(back) => {
+            Key::Switch(back, repeat) => {
                 if self.st.switch.is_empty() {
                     self.windows();
                     self.switch_all = self.st.wins.iter().map(|w| w.hwnd).collect();
                     self.st.switch = self.switch_all.clone();
                     self.st.selected = 0;
                     self.st.drafts.remove(&Field::Filter);
+                    self.switch_mouse = false;
+                    self.switch_step = None;
                     // A quick press switches at once, without showing anything.
                     self.after(Tick::Switcher, 90);
                 }
-                self.choose(if back { -1 } else { 1 });
+                let now = Instant::now();
+                if switch_step(self.switch_step, repeat, self.switch_mouse, now) {
+                    self.switch_step = Some(now);
+                    if !repeat {
+                        self.switch_mouse = false;
+                    }
+                    self.choose(if back { -1 } else { 1 });
+                }
             }
             Key::SwitchKey(k) => self.switch_key(VIRTUAL_KEY(k)),
             Key::SwitchDone => {
@@ -1801,6 +1815,8 @@ impl App {
         keys::SWITCHING.store(false, Relaxed);
         self.st.switch.clear();
         self.switch_all.clear();
+        self.switch_mouse = false;
+        self.switch_step = None;
         if self.panel() == Some(&What::Switcher) {
             self.close(false);
         }
@@ -2044,6 +2060,12 @@ fn pointer_moved(origin: &mut Option<(i32, i32)>, at: (i32, i32)) -> bool {
     }
 }
 
+/// Whether a press or held repeat should move the Alt+Tab choice. Auto-repeat is paced so the
+/// ring stays readable, and a pointer that has chosen a tile wins over held Tab.
+fn switch_step(last: Option<Instant>, repeat: bool, mouse: bool, now: Instant) -> bool {
+    !(repeat && (mouse || last.is_some_and(|t| now.saturating_duration_since(t) < SWITCH_HOLD)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2076,5 +2098,16 @@ mod tests {
         assert!(pointer_moved(&mut origin, (505, 300)));
         assert_eq!(origin, None);
         assert!(pointer_moved(&mut origin, (500, 300)));
+    }
+
+    #[test]
+    fn held_alt_tab_is_paced_and_yields_to_the_pointer() {
+        let t = Instant::now();
+        assert!(switch_step(None, false, false, t));
+        assert!(!switch_step(Some(t), true, false, t + Duration::from_millis(80)));
+        assert!(switch_step(Some(t), true, false, t + SWITCH_HOLD));
+        assert!(!switch_step(Some(t), true, true, t + Duration::from_secs(2)));
+        // A fresh Tab press takes the choice back from the pointer.
+        assert!(switch_step(Some(t), false, true, t + Duration::from_millis(20)));
     }
 }
