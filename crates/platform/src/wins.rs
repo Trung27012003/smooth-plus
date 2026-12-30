@@ -373,8 +373,12 @@ pub fn elevated(pid: u32) -> bool {
     }
 }
 
+fn shell_window(class: &str) -> bool {
+    matches!(class, "Progman" | "WorkerW" | "Shell_TrayWnd" | "XamlExplorerHostIslandWindow" | "IslandWindow" | "Windows.UI.Core.CoreWindow" | "ForegroundStaging" | "MultitaskingViewFrame")
+}
+
 fn is_fullscreen_window(class: &str, style: WINDOW_STYLE, zoomed: bool, r: RECT, q: RECT) -> bool {
-    if matches!(class, "Progman" | "WorkerW" | "Shell_TrayWnd" | "XamlExplorerHostIslandWindow" | "IslandWindow" | "Windows.UI.Core.CoreWindow" | "ForegroundStaging" | "MultitaskingViewFrame") {
+    if shell_window(class) {
         return false;
     }
     // Programs that draw their own title bar clear `WS_CAPTION`, or resize to `rcWork` without
@@ -422,7 +426,7 @@ pub fn fullscreen(h: isize) -> Option<isize> {
 pub fn covers(h: isize) -> Option<isize> {
     unsafe {
         let w = hwnd(h);
-        if h == 0 || !IsWindowVisible(w).as_bool() || IsIconic(w).as_bool() || cloaked(w) {
+        if h == 0 || !IsWindowVisible(w).as_bool() || IsIconic(w).as_bool() || cloaked(w) || shell_window(&class(w)) {
             return None;
         }
         let mut pid = 0;
@@ -709,6 +713,8 @@ mod tests {
         assert!(!is_fullscreen_window("Chrome_WidgetWin_1", WS_THICKFRAME, false, screen, screen));
         assert!(!is_fullscreen_window("IslandWindow", WS_POPUP, false, screen, screen));
         assert!(!is_fullscreen_window("Windows.UI.Core.CoreWindow", WS_POPUP, false, screen, screen));
+        assert!(shell_window("Progman") && shell_window("WorkerW") && shell_window("Shell_TrayWnd"));
+        assert!(!shell_window("UnityWndClass") && !shell_window("Chrome_WidgetWin_1"));
     }
     #[test]
     fn click_through_and_overlay_styles() {

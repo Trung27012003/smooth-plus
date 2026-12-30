@@ -455,7 +455,7 @@ fn rows(l: &mut List, p: Page) {
             match cfg.bar.hide {
                 Hide::Never => {
                     l.toggle(tr("Keep space for the bar"), tr("Maximised windows end above it"), cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true);
-                    l.note(tr("Full-screen games and videos still hide the bar."));
+                    l.note(tr("Full-screen windows and videos still hide the bar."));
                 }
                 Hide::Covered => l.note(tr("The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume.")),
                 Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),

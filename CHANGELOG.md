@@ -1,5 +1,17 @@
 # Changes
 
+## 1.0.57 - Smooth Plus by Zn1ght
+
+### English
+
+- Hide the Dock for any full-screen or borderless full-screen window, not only recognized games or playing videos. `games.exes` remains available for game-specific handling, and the Taskbar settings note now says full-screen windows hide the bar.
+- Re-check full-screen state right after the foreground window changes, briefly debounced, so returning to a game with Alt+Tab no longer waits for the fallback timer.
+
+### Vietnamese
+
+- Ẩn Dock cho mọi cửa sổ toàn màn hình hoặc toàn màn hình không viền, không chỉ game được nhận diện hay video đang phát. `games.exes` vẫn dùng cho xử lý riêng của game, và ghi chú trong Cài đặt Taskbar đã nói rõ cửa sổ toàn màn hình sẽ ẩn thanh Dock.
+- Kiểm tra lại trạng thái toàn màn hình ngay sau khi cửa sổ foreground đổi, gộp sự kiện trong thời gian ngắn, nên Alt+Tab quay lại game không còn chờ bộ hẹn giờ dự phòng.
+
 ## 1.0.56 - Smooth Plus by Zn1ght
 
 ### English

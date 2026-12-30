@@ -109,9 +109,8 @@ const GIVE_BACK: u32 = 3;
 const CODE: Duration = Duration::from_secs(45);
 /// How often to look for a new version, in milliseconds.
 const LOOK: u64 = 6 * 60 * 60_000;
-/// How long after launch a full-screen window is given the benefit of the doubt while the media
-/// and audio workers start up.
-const STARTUP_SETTLE: Duration = Duration::from_millis(1500);
+/// Let a switch settle briefly before looking at what is in front, so fast Alt+Tab steps do not flicker.
+const FOREGROUND_LOOK: u64 = 60;
 
 /// What must be written to disk.
 #[derive(Default)]
@@ -209,16 +208,12 @@ pub struct App {
     tray_menu: Option<TrayMenu>,
     passing: Option<Passing>,
     // The world outside.
-    /// Screens covered by something that is full screen, and those where a window reaches the bar.
+    /// Screens covered by a full-screen or borderless full-screen window, and those where a window reaches the bar.
     pub covered: Vec<isize>,
-    /// Screens covered by a playing video, which may still keep the edge in Never mode.
-    movie_full: Vec<isize>,
-    /// Screens covered by a full-screen game, which hides the bar even in Never mode.
+    /// Screens covered by a full-screen game, which keeps the edge and lets go of the keyboard.
     game_full: Vec<isize>,
     /// Whether the audio worker is watching per-app sessions for full-screen playback detection.
     ambient_audio: bool,
-    /// Startup grace: until the media and audio workers have reported, a full-screen window may be a video.
-    started: Instant,
     reached: Vec<isize>,
     /// The screen where the pointer called the bar back.
     pub revealed: Option<isize>,
@@ -334,10 +329,8 @@ impl App {
             active: false,
             tray_menu: None,
             covered: vec![],
-            movie_full: vec![],
             game_full: vec![],
             ambient_audio: false,
-            started: Instant::now(),
             reached: vec![],
             revealed: None,
             game: false,
@@ -1091,7 +1084,12 @@ impl App {
             Msg::Notes(e) => self.notes(e),
             Msg::Tray(e) => self.tray(e),
             Msg::Windows(wins::Change::List) => self.after(Tick::Windows, 40),
-            Msg::Windows(wins::Change::Foreground) => self.tray_foreground(false),
+            Msg::Windows(wins::Change::Foreground) => {
+                self.tray_foreground(false);
+                // Switching windows is rare, so look shortly after the switch settles instead of waiting for
+                // the fallback timer; a full-screen window then hides the Dock at once.
+                self.later(Tick::Look, FOREGROUND_LOOK);
+            }
             Msg::Windows(wins::Change::Moved) => self.after(Tick::Look, 60),
             Msg::Windows(wins::Change::Taskbar) => {
                 if !self.run.trial {
@@ -1587,7 +1585,6 @@ impl App {
     pub fn look_around(&mut self) {
         let front = wins::foreground();
         let mut covered: Vec<isize> = vec![];
-        let mut movie_full: Vec<isize> = vec![];
         let mut game_full: Vec<isize> = vec![];
         let mut maximized = std::collections::HashSet::new();
         let system_game = wins::game_running();
@@ -1607,39 +1604,18 @@ impl App {
             }
             let windows = [Some(front), top].into_iter().flatten();
             let window = |h: isize| list.iter().find(|w| w.hwnd == h);
-            let covers = |h: isize| wins::fullscreen(h) == Some(s.m.id) || wins::covers(h) == Some(s.m.id);
-            // Games also count over a borderless window whose style hides them from fullscreen().
-            if windows.clone().any(|h| covers(h) && window(h).is_some_and(is_game_window)) {
+            let fills = |h: isize| wins::fullscreen(h) == Some(s.m.id) || wins::covers(h) == Some(s.m.id);
+            // Any full-screen or borderless full-screen window hides the Dock, whether it is a known game
+            // or not. Games are still identified separately for keyboard release and edge handling.
+            if windows.clone().any(fills) {
                 covered.push(s.m.id);
-                game_full.push(s.m.id);
-                continue;
-            }
-            let playing = |h: isize| playing_window(&self.st, h);
-            let full = windows.clone().find(|&h| wins::fullscreen(h) == Some(s.m.id));
-            if let Some(h) = full {
-                covered.push(s.m.id);
-                if playing(h) {
-                    movie_full.push(s.m.id);
+                if windows.clone().any(|h| fills(h) && window(h).is_some_and(is_game_window)) {
+                    game_full.push(s.m.id);
                 }
-            } else if windows.clone().any(|h| covers(h) && playing(h)) {
-                // A movie in a player whose window fills the monitor even when its style is not that of a full-screen
-                // window. It has to be the player itself: music playing in the background must not hide the bar of
-                // whatever other app is in front.
-                covered.push(s.m.id);
-                movie_full.push(s.m.id);
             }
         }
         if system_game && !covered.is_empty() && game_full.is_empty() {
             game_full = covered.clone();
-        }
-        // At launch the media and audio workers may not have reported yet. Hold the Dock back
-        // briefly over any full-screen window in Never mode, then let the normal check decide.
-        if self.st.cfg.bar.hide == Hide::Never && self.started.elapsed() < STARTUP_SETTLE {
-            for id in &covered {
-                if !game_full.contains(id) && !movie_full.contains(id) {
-                    movie_full.push(*id);
-                }
-            }
         }
         if self.st.pending_max != maximized {
             self.st.pending_max = maximized;
@@ -1671,7 +1647,6 @@ impl App {
             self.dirty |= topic::CLOCK;
         }
         self.covered = covered;
-        self.movie_full = movie_full;
         self.game_full = game_full;
         if let Some(m) = self.revealed {
             // Shown by the pointer at the edge; hidden again once the pointer goes back into another
@@ -1693,13 +1668,12 @@ impl App {
         for n in 0..self.screens.len() {
             let id = self.screens[n].m.id;
             let full = self.covered.contains(&id);
-            // Full-screen apps keep the edge to themselves while auto-hide is enabled. A movie lets the pointer
-            // bring the dock out; Never keeps the bar visible over ordinary full-screen apps, but games still
-            // keep the edge and hide the bar like the other modes.
-            let keep = full && (self.st.cfg.bar.hide != Hide::Never || self.game_full.contains(&id)) && !self.edge_ok(id);
+            // Full-screen windows hide the bar and keep the edge to themselves. A playing video lets the
+            // pointer bring the dock out at the edge.
+            let keep = full && !self.edge_ok(id);
             self.screens[n].keep_off(&self.st, keep);
             let s = &self.screens[n];
-            let away = should_hide(self.st.cfg.bar.hide, full, self.reached.contains(&id), self.movie_full.contains(&id), self.game_full.contains(&id));
+            let away = should_hide(self.st.cfg.bar.hide, full, self.reached.contains(&id));
             // Only the edge itself, or the pointer already on the bar, calls it back; being merely
             // near the edge usually means pointing at another window, such as a text box.
             // It does not leave from under the pointer, except for something that is full screen.
@@ -2830,11 +2804,11 @@ fn known_game(exe: &str, configured: &[String]) -> bool {
     let exe = exe.to_lowercase();
     !exe.is_empty() && (exe.contains("\\steamapps\\common\\") || configured.iter().any(|e| exe.ends_with(&e.to_lowercase())) || wins::listed_game(&exe))
 }
-/// The selected mode governs full-screen apps; a playing video or full-screen game still hides the
-/// bar in Never mode, while ordinary full-screen apps keep the bar visible.
-fn should_hide(mode: Hide, full: bool, reached: bool, movie_full: bool, game_full: bool) -> bool {
+/// The selected mode governs windows that reach the bar; any full-screen or borderless full-screen
+/// window still hides the bar, whether it is a known game or not.
+fn should_hide(mode: Hide, full: bool, reached: bool) -> bool {
     match mode {
-        Hide::Never => movie_full || game_full,
+        Hide::Never => full,
         Hide::Covered => full || reached,
         Hide::Always => true,
     }
@@ -2888,16 +2862,17 @@ mod tests {
     }
 
     #[test]
-    fn hide_mode_is_respected_even_for_full_screen_windows() {
-        assert!(!should_hide(Hide::Never, false, false, false, false));
-        assert!(!should_hide(Hide::Never, true, false, false, false));
-        assert!(should_hide(Hide::Never, true, false, true, false));
-        assert!(should_hide(Hide::Never, true, false, false, true));
-        assert!(!should_hide(Hide::Covered, false, false, false, false));
-        assert!(should_hide(Hide::Covered, false, true, false, false));
-        assert!(should_hide(Hide::Covered, true, false, false, false));
-        assert!(should_hide(Hide::Always, false, false, false, false));
-        assert!(should_hide(Hide::Always, true, false, false, false));
+    fn any_full_screen_window_hides_the_bar_and_hide_mode_is_respected() {
+        assert!(!should_hide(Hide::Never, false, false));
+        assert!(!should_hide(Hide::Never, false, true));
+        // Even an ordinary full-screen or borderless full-screen app hides in Never mode.
+        assert!(should_hide(Hide::Never, true, false));
+        assert!(should_hide(Hide::Never, true, true));
+        assert!(!should_hide(Hide::Covered, false, false));
+        assert!(should_hide(Hide::Covered, false, true));
+        assert!(should_hide(Hide::Covered, true, false));
+        assert!(should_hide(Hide::Always, false, false));
+        assert!(should_hide(Hide::Always, true, false));
     }
 
     #[test]
