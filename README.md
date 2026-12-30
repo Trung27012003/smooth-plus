@@ -234,8 +234,9 @@ Download the latest release from [github.com/Z-n1ght/smooth-plus/releases](https
   newer release from this repository (or your own HTTPS manifest with SHA-256). Quit Smooth Plus from its bar menu before
   installing a newer MSI.
 
-Updates are also available inside the app: open **Quick settings → New version** (the circular-arrow button) or
-*Settings → About*, where it checks GitHub Releases, shows what changed and installs the new version with a rollback guard.
+Updates are also available inside the app: open **Quick settings → New version** (the circular-arrow button) to read
+what changed and install it, or press **Update now** in *Settings → About* to fetch the latest GitHub release, verify it,
+install it and reopen Smooth Plus directly, with a rollback guard.
 Turn automatic checks off under *Settings → About → Look for new versions*. Use
 *Settings → Apps → Installed apps → Smooth Plus* to remove the MSI version. Settings, to-dos, events and the clipboard
 stash live in `%LOCALAPPDATA%\Smooth Plus` and survive upgrades and removal.

@@ -283,7 +283,9 @@ pub enum Act {
     Set(Change),
     Autostart(bool),
     ClaudeSetup,
-    /// Ask for a new version now.
+    /// Ask the update server for a new version now.
+    LookForUpdate,
+    /// Download and install the new version now.
     Update,
     ColorPicker,
     NightLight,

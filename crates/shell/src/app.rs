@@ -1257,7 +1257,7 @@ impl App {
                 self.quit();
             }
             Msg::Updated(Err(e)) => {
-                if self.panel() != Some(&What::Update) {
+                if !matches!(self.panel(), Some(What::Update) | Some(What::Settings(Page::About))) {
                     self.say(tr("That did not work"), &e);
                 }
                 self.st.update.stage = Stage::Failed(e);

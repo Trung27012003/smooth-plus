@@ -181,6 +181,21 @@ impl List<'_, '_, '_> {
                 [title, sub].iter().filter(|s| !s.is_empty()).map(|s| s.to_string()).collect::<Vec<_>>().join(", ");
         }
     }
+    /// A button-shaped progress bar for an update being downloaded.
+    fn progress(&mut self, title: &str, label: &str, v: f32) {
+        let w = (self.ui.p.measure(label, 13.0, 600) + 36.0).max(92.0);
+        let Some(q) = self.row(title, label, w) else { return };
+        let r = rect(q.right() - w, q.cy() - 16.0, w, 32.0);
+        let c = self.ui.c;
+        let done = r.w * v.clamp(0.0, 1.0);
+        for (x, width, back, ink) in [(done, r.w - done, c.track, c.text), (0.0, done, c.accent, c.on_accent)] {
+            self.ui.p.clip(rect(r.x + x, r.y, width, r.h));
+            self.ui.p.fill(r, 14.0, back);
+            self.ui.center(label, r, 13.0, 600, ink);
+            self.ui.p.unclip();
+        }
+        self.ui.spot(r, label, 14.0, Act::None).glow = None;
+    }
     fn pixels(&mut self, title: &str, value: f32, min: f32, max: f32, slide: Slide) {
         self.range(title, value, min, max, slide, "px");
     }
@@ -791,12 +806,14 @@ fn rows(l: &mut List, p: Page) {
             let title = format!("{} {}", tr("Version"), Version::own());
             let last = || u.looked.map_or(String::new(), |t| format!("{} {}", tr("looked at"), st.clock(minutes(t))));
             match (&u.stage, u.newer()) {
-                (Stage::Fetching(_) | Stage::Ready, _) => drop(l.row(&title, tr("Fetching the new version"), 0.0)),
-                (_, Some(r)) => l.button(&title, &tr("Smooth Plus {} is here").replace("{}", &r.version.to_string()), tr("Update now"), Act::Open(What::Update)),
+                (Stage::Fetching(v), _) => l.progress(&title, &format!("{} {}%", tr("Fetching the new version"), (v * 100.0).round() as i32), *v),
+                (Stage::Ready, _) => l.progress(&title, tr("Starting it"), 1.0),
                 (Stage::Looking, _) => drop(l.row(&title, tr("Looking for a new version…"), 0.0)),
-                (Stage::Failed(e), _) => l.button(&title, e, tr("Look again"), Act::Open(What::Update)),
-                (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::Open(What::Update)),
-                (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::Open(What::Update)),
+                (Stage::Failed(e), None) => l.button(&title, e, tr("Look again"), Act::LookForUpdate),
+                (Stage::Failed(e), Some(_)) => l.button(&title, e, tr("Try again"), Act::Update),
+                (_, Some(r)) => l.button(&title, &tr("Smooth Plus {} is here").replace("{}", &r.version.to_string()), tr("Update now"), Act::Update),
+                (Stage::Rest, None) if u.looked.is_some() => l.button(&title, &format!("{} · {}", tr("This is the newest version"), last()), tr("Look again"), Act::LookForUpdate),
+                (Stage::Rest, None) => l.button(&title, "", tr("Look for a new one"), Act::LookForUpdate),
             }
             if !cfg!(feature = "msi") {
                 l.toggle(tr("Look for new versions"), tr("Asks the update server a few times a day; nothing is installed by itself"), cfg.general.updates, |c| c.general.updates ^= true);

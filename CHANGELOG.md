@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.70 - Smooth Plus by Zn1ght
+
+### English
+
+- Make the About page update in one click: Update now downloads the latest release from GitHub, verifies it, installs it and reopens Smooth Plus directly from Settings, showing download progress and any error in the version row. Checking again no longer opens the update panel.
+
+### Vietnamese
+
+- Cho phép cập nhật ngay trong trang Giới thiệu chỉ với một lần bấm: nút Cập nhật ngay tải bản mới nhất từ GitHub, kiểm tra, cài đặt và mở lại Smooth Plus ngay trong Cài đặt, hiển thị tiến độ tải và lỗi (nếu có) ngay trên hàng phiên bản. Nút Kiểm tra lại không còn mở bảng cập nhật nữa.
+
 ## 1.0.69 - Smooth Plus by Zn1ght
 
 ### English
